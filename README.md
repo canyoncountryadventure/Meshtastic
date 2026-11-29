@@ -74,3 +74,9 @@ After installing the updated Heltec binary, check:
 2. Cottonwood Creek and Swell Day temperature and calibrated stage reach \`/api/readings\` as \`environment\`/\`mx2001\` and \`water_distance\` as appropriate.
 3. Soil's \`SM\` packet becomes a single \`soil\` record containing \`soil_moisture_percent\`; approved HOBO temperature becomes an \`environment\` or \`mx2001\` record.
 4. \`/api/station-health\` shows the ten configured stations; the dashboard labels reflect those node IDs.
+
+## Rating catalog repair (2026-11-29)
+
+[Production readings API](https://meshtastic-ecru.vercel.app/api/readings?node=1949224949&hours=24) reads the active watershed curves from `moab_watersheds.creek_stations.rating_curve`, not the stale active curve flag in `neondb.rating_curves`. Pack Creek v6 calibration records are read from `creek_rating_measurements` (duplicate representations are deduplicated for display); Cottonwood Creek v2 field points are read from `creek_rating_points`. Mill Creek v2's three archived accepted calibration points remain in the central database, accessed via the dedicated email/config database connection rather than the replaceable integration connection. No stored coefficients, measurement records or historical telemetry are modified. The GET handler no longer invokes the old runtime migration routine. If the Mill calibration archive is unavailable, discharge calculations still use the authoritative active watershed equation and the response includes a warning. Ingest alert evaluation and the watershed history use the same active curves with explicit station IDs.
+
+Verification: `node --test tests/watershed-rating-catalog.test.mjs`; [live production verification workflow](https://github.com/canyoncountryadventure/Meshtastic/actions/workflows/rating-catalog-verify.yml). Discharge is modeled from calibrated stage, with extrapolation status retained.
