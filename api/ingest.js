@@ -302,17 +302,15 @@ export default async function handler(req, res) {
     // The primary alert engine still processes previously configured Pack Creek
     // thresholds, but never inserts Pack Creek telemetry into neondb.
     let alerts;
-    let alertSql = sql;
     try {
-      alertSql = alertSql || getSql();
-      await evaluateReadings(alertSql, readings);
-      alerts = await dispatchEmails(alertSql);
+      if(readings.length&&sql){await evaluateReadings(sql, readings);alerts = await dispatchEmails(sql);}
+      else alerts={processing:'no legacy readings'};
     } catch (error) {
       console.error('Alert processing failed', error.name);
       alerts = { processing: 'failed' };
     }
     if (creekReadings.length) {
-      try { await processWatershedAlerts(creekSql,creekReadings,alertSql); }
+      try { await processWatershedAlerts(creekSql,creekReadings); }
       catch(error) { console.error('Watershed alert processing failed',error.name); }
     }
 
