@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {readWatershedRatingCatalog,stationCurves} from '../lib/watershed-rating-catalog.js';
+import {rateReadings} from '../api/rating-curves.js';
+const station=(node_num,curve_version,coefficient_a,stage_offset_ft,exponent_b,min,max)=>({node_num,station_name:String(node_num),rating_curve:{active:true,curve_version,coefficient_a,stage_offset_ft,exponent_b,valid_stage_min_ft:min,valid_stage_max_ft:max}});
+const stations=[station(1683604927,2,1.0653659355880896,0,4.0453542619202745,1.5,2.55),station(1949224949,6,7.294171554150527,0.13555264889182062,1.6772014257965793,0.2444,2.894),station(1695962694,2,10.557263139830589,0,2.89039821233057,0.85,7.8)];
+const pack={node_num:1949224949,curve_version:6,stage_ft:.62,discharge_cfs:2.2,observed_discharge_cfs:2.2};
+const mill={node_num:1683604927,curve_version:2,stage_ft:1.62,final_discharge_cfs:7.5,included:true};
+const sql=async(parts)=>{const q=parts.join('?');assert.match(q,/^SELECT/);if(q.includes('creek_stations'))return stations;if(q.includes('creek_rating_measurements'))return [pack,pack,{...pack,curve_version:5}];if(q.includes('creek_rating_points'))return [{node_num:1695962694,stage_ft:.85,observed_discharge_cfs:6.6,measurement_time:'2026-10-28T21:30:00Z'}];throw Error(q)};
+test('watershed catalog preserves current versions and deduplicates historic points',async()=>{
+ const result=await readWatershedRatingCatalog(sql,null,async()=>[mill,{...mill,curve_version:1}]);
+ assert.equal(result.curves.length,3);assert.equal(result.points.length,3);assert.equal(result.curves.find(c=>c.node_num===1949224949).curve_version,6);
+ assert.deepEqual(result.points.map(p=>p.curve_version),[2,2,6]);
+ const readings=[{node_num:1683604927,telemetry_type:'mx2001',metrics:{water_level_ft:1.63}},{node_num:1949224949,telemetry_type:'water_distance',metrics:{water_level_ft:.787,stage_calibrated:true}},{node_num:1695962694,telemetry_type:'water_distance',metrics:{water_level_ft:9.659,stage_calibrated:true}}];
+ const rated=rateReadings(readings,result.curves);assert.deepEqual(rated.map(r=>r.discharge_cfs),[7.689,3.555,7419.891]);assert.equal(rated[2].discharge_rating_status,'extrapolated_high');
+ assert.equal(rateReadings([{...readings[1],metrics:{water_level_ft:.787,stage_calibrated:false}}],result.curves)[0].discharge_cfs,undefined);
+ const unavailable=await readWatershedRatingCatalog(sql,null,async()=>{throw Error('archive down')});assert.equal(unavailable.curves.length,3);assert.ok(unavailable.warning);
+ assert.equal(stationCurves([{...stations[0],rating_curve:{...stations[0].rating_curve,active:false}}]).length,0);
+});
+test('readings GET uses watershed catalog, not runtime mutations',()=>{const s=readFileSync(new URL('../api/readings.js',import.meta.url),'utf8');assert.match(s,/readWatershedRatingCatalog\(sql, node/);assert.doesNotMatch(s,/ensureDatabaseReady|watershed \? getSql\(\)/);});
