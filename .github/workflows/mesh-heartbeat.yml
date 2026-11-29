@@ -1,7 +1,7 @@
 name: Meshtastic station heartbeat
 on:
-  schedule:
-    - cron: '*/30 * * * *'
+  # Retired: live station telemetry and alerts moved to moab_watersheds.
+  # Retain manual dispatch for historical troubleshooting only.
   workflow_dispatch:
 
 permissions:
