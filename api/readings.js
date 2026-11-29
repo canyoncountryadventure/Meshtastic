@@ -1,8 +1,9 @@
 import { getSql } from './db.js';
-import { watershedSql } from '../lib/watershed-store.js';
+import { watershedSql, watershedAlertConfigSql } from '../lib/watershed-store.js';
 import { isWatershedNode } from '../lib/watershed-nodes.js';
 import { isPrivateStation, publicOnly } from '../lib/private-station-policy.js';
-import { ensureDatabaseReady, getActiveRatingCurves, getRatingCurvePoints, rateReadings } from './rating-curves.js';
+import { getActiveRatingCurves, getRatingCurvePoints, rateReadings } from './rating-curves.js';
+import { readWatershedRatingCatalog } from '../lib/watershed-rating-catalog.js';
 
 function clampInt(value, fallback, min, max) {
   const parsed = Number.parseInt(value, 10);
@@ -28,7 +29,6 @@ export default async function handler(req, res) {
     // The dedicated watershed database exposes a compatible read-only view.
     const watershed = node === null || isWatershedNode(node);
     const sql = watershed ? watershedSql() : getSql();
-    if (!watershed) await ensureDatabaseReady(sql);
     let rows;
 
     if (bucketMinutes > 0 && node !== null) {
@@ -91,10 +91,10 @@ export default async function handler(req, res) {
       `;
     }
 
-    const [curves, curvePoints] = await Promise.all([
-      getActiveRatingCurves(watershed ? getSql() : sql, node),
-      getRatingCurvePoints(watershed ? getSql() : sql, node),
-    ]);
+    const catalog = watershed
+      ? await readWatershedRatingCatalog(sql, node, () => getRatingCurvePoints(watershedAlertConfigSql(), 1683604927))
+      : {curves:await getActiveRatingCurves(sql,node),points:await getRatingCurvePoints(sql,node)};
+    const curves=publicOnly(catalog.curves),curvePoints=publicOnly(catalog.points);
     rows = rateReadings(publicOnly(rows), curves);
 
     // Short edge cache prevents repeated clicks/page reloads from waking Neon repeatedly.
@@ -109,6 +109,7 @@ export default async function handler(req, res) {
       readings: rows,
       rating_curves: curves,
       rating_curve_points: curvePoints,
+      ...(catalog.warning?{rating_curve_warning:catalog.warning}:{}),
     });
   } catch (error) {
     console.error('Telemetry query failed', error);
