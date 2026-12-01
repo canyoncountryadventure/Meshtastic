@@ -1,6 +1,8 @@
 (() => {
 'use strict';
-const DASHBOARD_BUILD = '20261130-pack-mx2001-flow-v6';
+const DASHBOARD_BUILD = '20261130-pack-mx2001-flow-v6-firmware-marker';
+// Pack Creek sensor firmware installation, field-reported by operator (MST).
+const PACK_SENSOR_FIRMWARE_INSTALLED_AT=Date.parse('2026-11-30T19:45:00Z');
 const $=id=>document.getElementById(id);
 const SITES={1252758033:{name:'Spare RAK',detail:'Spare RAK4631 · !4aab9211',kind:'relay',sensor:'Radio battery telemetry',radioOnly:true,flow:false},2740603892:{name:'Moab',detail:'Moab · environmental temperature logger',kind:'relay',sensor:'Temperature sensor',flow:false},4241345683:{name:'Mini Me',detail:'Portable RAK4631 client · formerly SMLA',kind:'relay',sensor:'Radio battery telemetry',flow:false},1222051909:{name:'Cottonwood Relay 2',detail:'Cottonwood mesh network relay',kind:'relay',sensor:'Radio battery telemetry',radioOnly:true,flow:false},647393146:{name:'Seed Relay 1',detail:'Regional telemetry relay',kind:'relay',sensor:'Radio battery telemetry',flow:false},2650172798:{name:'Thousand Lake Mountain',detail:'Thousand Lake Mountain',kind:'relay',sensor:'Air temperature sensor',flow:false},3943979587:{name:'Whitepine',detail:'Whitepine mesh network relay · !eb145a43',kind:'relay',sensor:'Radio battery telemetry',radioOnly:true,flow:false},1949224949:{name:'Pack Creek',detail:'Pack Creek above confluence with Mill Creek · 4,020 ft',kind:'creek',sensor:'SEN0313',flow:true},1695962694:{name:'South Cottonwood',detail:'S. Cottonwood at HWY 95 · 5,200 ft',kind:'creek',sensor:'MB7388',flow:true},1683604927:{name:'Mill Creek',detail:'Power Dam',kind:'creek',sensor:'HOBO MX2001',mxOnly:true,flow:true},2425602407:{name:'Cottonwood Relay',detail:'Elk Ridge · 7,900 ft',kind:'relay',sensor:'Air temperature sensor',flow:false},2004386937:{name:'Matheson Groundwater',detail:'U18 USGS Matheson Wetlands Well · Matheson Wetlands Preserve',kind:'groundwater',sensor:'HOBO MX2001',flow:false},3044869407:{name:'Hidden Valley',detail:'La Sal Mountains · 5,800 ft',kind:'relay',sensor:'HOBO temperature sensor',flow:false},1577197109:{name:'Fishlake Hightop',detail:'Fishlake Plateau · 11,600 ft',kind:'relay',sensor:'Temperature sensor',flow:false}};
 const site=()=>SITES[state.node];
@@ -446,12 +448,21 @@ function renderChart(){
  $('gapLegend').innerHTML='<i aria-hidden="true"></i> Dashed amber: gaps over '+gapHours+'h'+(site().kind==='groundwater'&&gapHours<MATHESON_MX_GAP_TOLERANCE_HOURS?' (Matheson MX2001: over 3.5h)':'')+(site().kind==='groundwater'&&state.metric==='temp'?'; independent sensor histories, no connecting line':site().kind==='groundwater'?'; TROLL-to-HOBO transition':'')+' · unmeasured intervals';
  $('chartReadout').textContent='Select an observation to view its time and value.';
  if(!pts.length){$('chart').innerHTML='<div class="empty">No '+m.label.toLowerCase()+' observations in this period. Try a longer time range.</div>';return;}
- const end=Date.now(),start=state.hours===SINCE_INCEPTION_HOURS?Math.min(...pts.map(p=>p.x)):end-state.hours*3600000,W=1100,H=300,L=65,R=22,T=20,B=42;
+ const end=Date.now(),start=state.hours===SINCE_INCEPTION_HOURS?Math.min(...pts.map(p=>p.x)):end-state.hours*3600000;
+ const firmwareVisible=state.node===1949224949&&['stage','flow'].includes(state.metric)&&PACK_SENSOR_FIRMWARE_INSTALLED_AT>=start&&PACK_SENSOR_FIRMWARE_INSTALLED_AT<=end;
+ const W=1100,H=300,L=65,R=22,T=firmwareVisible?53:20,B=42;
+ if(firmwareVisible)$('chartLegend').textContent+=' · Purple dashed vertical line: sensor firmware installed Nov 30, 2026 at 12:45 PM MST';
  const vals=pts.map(p=>p.y);if(state.metric==='elevation')vals.push(MATHESON_LAND_SURFACE_ELEVATION_FT);const lo=Math.min(...vals),hi=Math.max(...vals),pad=Math.max((hi-lo)*.15,m.unit==='cfs'?.5:m.unit==='ft'?.05:.5),min=m.unit==='%'?Math.max(0,lo-pad):m.unit==='cfs'?Math.max(0,lo-pad):lo-pad,max=m.unit==='%'?Math.min(100,hi+pad):hi+pad;
  const x=v=>L+(v-start)/(end-start)*(W-L-R),y=v=>T+(max-v)/(max-min)*(H-T-B);
  let svg='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+site().name+' '+m.label+' in '+m.unit+'"><text class="axis-label" x="'+L+'" y="12">'+m.unit+'</text>';
  for(let i=0;i<=4;i++){const v=max-i*(max-min)/4,yy=y(v);svg+='<line class="grid-line" x1="'+L+'" x2="'+(W-R)+'" y1="'+yy+'" y2="'+yy+'"/><text class="axis-label" x="'+(L-9)+'" y="'+(yy+4)+'" text-anchor="end">'+v.toFixed(m.decimals)+'</text>';}
  for(let i=0;i<=4;i++){const xx=L+i*(W-L-R)/4;svg+='<text class="axis-label" x="'+xx+'" y="'+(H-10)+'" text-anchor="'+(i===0?'start':i===4?'end':'middle')+'">'+shortDate(start+i*(end-start)/4)+'</text>';}
+ if(firmwareVisible){
+  const fx=x(PACK_SENSOR_FIRMWARE_INSTALLED_AT).toFixed(2),leftSide=Number(fx)>W-300,labelX=Number(fx)+(leftSide?-9:9),anchor=leftSide?'end':'start';
+  svg+='<line class="pack-firmware-marker" x1="'+fx+'" x2="'+fx+'" y1="46" y2="'+(H-B)+'" stroke="#7953a5" stroke-width="2" stroke-dasharray="6 5"><title>Pack Creek sensor firmware installed Nov 30, 2026 at 12:45 PM MST</title></line>';
+  svg+='<text x="'+labelX.toFixed(2)+'" y="27" text-anchor="'+anchor+'" fill="#7953a5" font-size="14" font-weight="700">Sensor firmware installed</text>';
+  svg+='<text x="'+labelX.toFixed(2)+'" y="43" text-anchor="'+anchor+'" fill="#7953a5" font-size="12">Nov 30, 2026 · 12:45 PM MST</text>';
+ }
  if(handoffRelevant&&MATHESON_MX_FINAL_INSTALLED_AT>=start&&MATHESON_MX_FINAL_INSTALLED_AT<=end){
   const hx=x(MATHESON_MX_FINAL_INSTALLED_AT),leftSide=hx>W-290,labelX=leftSide?hx-9:hx+9,anchor=leftSide?'end':'start';
   svg+='<line class="instrument-handoff-marker" x1="'+hx.toFixed(2)+'" x2="'+hx.toFixed(2)+'" y1="'+T+'" y2="'+(H-B)+'"><title>Instrument change: Rugged TROLL 100 to HOBO MX2001, Oct 23 2026 at 3:35 PM MDT</title></line>';
