@@ -44,11 +44,11 @@ D1 outages are acknowledged only after durable KV storage succeeds. Each schedul
 node cloudflare/watersheds/build.mjs
 node cloudflare/watersheds/build-app.mjs
 node cloudflare/monitor/build.mjs
-node --test cloudflare/watersheds/worker.test.mjs cloudflare/watersheds/native.test.mjs cloudflare/watersheds/app.test.mjs cloudflare/monitor/watershed-feed.test.mjs cloudflare/monitor/watershed-dashboard.test.mjs cloudflare/monitor/watershed-view.test.mjs tests/emergency-telemetry-backup.test.mjs
+node --test cloudflare/watersheds/worker.test.mjs cloudflare/watersheds/native.test.mjs cloudflare/watersheds/app.test.mjs cloudflare/monitor/watershed-feed.test.mjs cloudflare/monitor/watershed-dashboard.test.mjs cloudflare/monitor/watershed-view.test.mjs cloudflare/monitor/workspace-navigation.test.mjs tests/emergency-telemetry-backup.test.mjs
 python3 cloudflare/watersheds/transfer_test.py
 ```
 
-Use Node 24 for real SQLite transaction tests. **42 JavaScript checks and 3 Python checks pass**, including initial dashboard entry, tab-return state retention and refresh behavior. CI repeats the checks and builds. Earlier isolated deployed writer and app runs each passed 19 checks. The December 2 live production run passed **24 checks**: health/scheduler, water quality/ratings, privacy, existing owner credentials, CSRF, ingest/control auth, real-packet replay, current portal overview/pH and embedded private history. Its sanitized receipt is `cutover-verification-2026-12-02.json`; the original is in isolated `native_acceptance_runs` under `production-cutover-20261202-v2`.
+Use Node 24 for real SQLite transaction tests. **45 JavaScript checks and 3 Python checks pass**, including initial dashboard entry, tab-return state retention and refresh behavior. CI repeats the checks and builds. Earlier isolated deployed writer and app runs each passed 19 checks. The December 2 live production run passed **24 checks**: health/scheduler, water quality/ratings, privacy, existing owner credentials, CSRF, ingest/control auth, real-packet replay, current portal overview/pH and embedded private history. Its sanitized receipt is `cutover-verification-2026-12-02.json`; the original is in isolated `native_acceptance_runs` under `production-cutover-20261202-v2`.
 
 Temporary verification bindings, production credentials and cron were removed from staging after the successful run. Unrelated legacy tests contain separate historical assumptions; these results do not imply every legacy repository test passes.
 

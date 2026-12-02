@@ -1,0 +1,35 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import vm from 'node:vm';
+
+const source=await readFile(new URL('./worker.js',import.meta.url),'utf8');
+const navigation=source.slice(source.indexOf('function showView(route){'),source.indexOf('let dqRequest=0;'));
+function page(role='admin',hash='#mesh'){
+ const nodes=new Map(),calls={watersheds:0,legacy:0,home:0};
+ const element=selector=>{if(!nodes.has(selector))nodes.set(selector,{hidden:true,value:'',textContent:''});return nodes.get(selector);};
+ const context={me:{role},initialized:true,activeClient:null,currentView:'home',state:{clients:[]},location:{hash},document:{body:{classList:{toggle(){}}}},$:element,
+  history:{replaceState(_state,_title,value){context.location.hash=value;}},
+  watershedView:{enter(){calls.watersheds++;}},loadWatersheds(){},loadHome(){calls.home++;},loadMesh(){calls.legacy++;},markWorkspaceNav(){}};
+ vm.createContext(context);vm.runInContext(navigation,context);
+ return {context,nodes,calls,element,open:route=>context.showView(route)};
+}
+test('a saved legacy mesh link opens the real watershed dashboard on first render and rewrites the stale URL',()=>{
+ const p=page();p.open(p.context.location.hash.slice(1));
+ assert.equal(p.context.currentView,'watersheds');assert.equal(p.context.location.hash,'#watersheds');
+ assert.equal(p.element('#watersheds-view').hidden,false);assert.equal(p.element('#mesh-view').hidden,true);
+ assert.equal(p.calls.watersheds,1);assert.equal(p.calls.legacy,0);
+});
+test('the watershed navigation button and returning from another workspace never invoke the DYP-only screen',()=>{
+ const p=page('admin','#watersheds');
+ p.open('watersheds');p.open('home');p.open('watersheds');
+ assert.equal(p.context.currentView,'watersheds');assert.equal(p.calls.home,1);
+ assert.equal(p.calls.watersheds,2);assert.equal(p.calls.legacy,0);
+ assert.equal(p.element('#mesh-view').hidden,true);
+});
+test('legacy-link normalization preserves administrator-only watershed access',()=>{
+ const p=page('client');p.open('mesh');
+ assert.equal(p.context.currentView,'home');assert.equal(p.context.location.hash,'#home');
+ assert.equal(p.element('#watersheds-view').hidden,true);assert.equal(p.element('#mesh-view').hidden,true);
+ assert.equal(p.calls.watersheds,0);assert.equal(p.calls.legacy,0);
+});

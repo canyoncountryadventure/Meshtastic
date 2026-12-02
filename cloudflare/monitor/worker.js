@@ -551,7 +551,7 @@ function renderWorkspaceNav(){
 function markWorkspaceNav(){
  document.querySelectorAll('.nav [data-view]').forEach(b=>{
   const target=b.dataset.view;
-  const active=target===currentView||(target==='watersheds'&&currentView==='mesh')||(target==='admin'&&['setup','firmware','dm'].includes(currentView))||(activeClient&&target===clientRoute(activeClient)&&['lift','pumps'].includes(currentView));
+  const active=target===currentView||(target==='admin'&&['setup','firmware','dm'].includes(currentView))||(activeClient&&target===clientRoute(activeClient)&&['lift','pumps'].includes(currentView));
   if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')
  })
 }
@@ -688,6 +688,7 @@ function brandedWorkspaceRoute(){
 }
 function showView(route){
  if(!me||!initialized)return;
+ if(route==='mesh')route='watersheds';
  let view=route,client=null;
  const parts=String(route||'home').split('/');
  if(parts[0]==='client'&&parts.length===3&&['alarms','pumps'].includes(parts[2])){
