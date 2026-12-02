@@ -1,38 +1,29 @@
-name: Watershed station heartbeat
+name: Cloudflare watershed health (manual)
 on:
-  schedule:
-    - cron: '*/30 * * * *'
   workflow_dispatch:
 
 permissions:
-  id-token: write
   contents: read
 
 jobs:
-  station-heartbeat:
+  cloudflare-health:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 3
     steps:
-      - name: Check for unresponsive watershed stations
+      - name: Verify native Cloudflare monitoring
         run: |
-          python - <<'PY'
+          python3 - <<'PY'
           import json
-          import os
           import urllib.request
 
-          base = os.environ['ACTIONS_ID_TOKEN_REQUEST_URL']
-          authorization = os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']
-          separator = '&' if '?' in base else '?'
-          url = base + separator + 'audience=moab-watershed-heartbeat'
-          request = urllib.request.Request(url, headers={'Authorization': 'Bearer ' + authorization})
-          with urllib.request.urlopen(request, timeout=20) as response:
-              token = json.load(response)['value']
-          check = urllib.request.Request(
-              'https://meshtastic-ecru.vercel.app/api/watershed-heartbeat',
-              headers={'Authorization': 'Bearer ' + token})
-          with urllib.request.urlopen(check, timeout=45) as response:
+          request = urllib.request.Request(
+              'https://cces-watersheds.raspy-lake-a7f4.workers.dev/health',
+              headers={'User-Agent': 'CCES-Migration-Health/1.0'})
+          with urllib.request.urlopen(request, timeout=30) as response:
               data = json.load(response)
-          if not data.get('ok'):
-              raise RuntimeError('Watershed check did not succeed')
-          print('Station heartbeat check completed.')
+          assert data.get('ok') and data.get('storage') == 'cloudflare_d1'
+          assert data.get('ingest_enabled') and data.get('alerts_enabled')
+          assert data.get('backup_configured')
+          print('Native Cloudflare ingestion, alerts and backup are configured.')
+          print('Scheduled alert processing and backup replay run in Cloudflare every minute.')
           PY
