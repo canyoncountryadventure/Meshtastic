@@ -1,8 +1,8 @@
 # Meshtastic Environmental Network
 
-Production monitoring runs on Cloudflare: [SE Utah Watersheds workspace](https://watersheds.canyoncountryecological.com/). The Heltec installed V18 by signed OTA and writes directly to D1. Station cards, charts, time ranges, calibration, CSV downloads and mesh routes open within the branded workspace.
+Production monitoring runs on Cloudflare: [SE Utah Watersheds workspace](https://watersheds.canyoncountryecological.com/). The Heltec installed V18 by signed OTA and writes directly to D1. The familiar station selector, reading cards, charts, time ranges, calibration, CSV downloads and mesh routes open directly within the branded workspace.
 
-See [current operations and verification](cloudflare/watersheds/README.md) and [portal deployment](cloudflare/monitor/README.md). The migration passed 24 live checks, 39 JavaScript checks and 3 Python checks. Vercel/Neon remain retained rollback resources during observation. No manual Heltec flash is required.
+See [current operations and verification](cloudflare/watersheds/README.md) and [portal deployment](cloudflare/monitor/README.md). The migration passed 24 live checks, 42 JavaScript checks and 3 Python checks. Vercel/Neon remain retained rollback resources during observation. No manual Heltec flash is required.
 
 The sections below retain the historical Vercel/Neon implementation record. The current Cloudflare operations record takes precedence for production settings and data paths.
 

@@ -4,7 +4,7 @@
 
 Production ingestion, monitoring, owner administration, public subscriptions, alerts and emergency replay run on Cloudflare. The Heltec installed `heltec-v18-r1-20261201` through the existing signed OTA loader and confirmed its boot on December 1 at 11:35 PM MST. Config revision 37 disabled further installation. No manual USB flash is needed for this migration.
 
-The [branded watershed workspace](https://watersheds.canyoncountryecological.com/) lists watershed stations and relays directly. Each card opens charts, time ranges, historical measurements, calibration tables, CSV export and mesh routes within the same page. Its overview and pH chart now read D1. The former Neon overview connection and external dashboard shortcut were removed. See [portal source and deployment](../monitor/README.md).
+The [branded watershed workspace](https://watersheds.canyoncountryecological.com/) opens the original watershed dashboard directly, with its station dropdown, independent instrument readings, graphs, time ranges, historical measurements, calibration tables, CSV export and mesh routes. It preserves station/range selection across tab visits and does not render the unrelated unassigned DYP sensor panel. Its overview and pH chart now read D1. The former Neon overview connection and external dashboard shortcut were removed. See [portal source and deployment](../monitor/README.md).
 
 The [native application](https://cces-watersheds.raspy-lake-a7f4.workers.dev/) and [health endpoint](https://cces-watersheds.raspy-lake-a7f4.workers.dev/health) remain the service origin. Public data excludes all private stations, including Moab. The branded workspace retains Cloudflare Access and restricts watershed details to its existing administrator.
 
@@ -44,11 +44,11 @@ D1 outages are acknowledged only after durable KV storage succeeds. Each schedul
 node cloudflare/watersheds/build.mjs
 node cloudflare/watersheds/build-app.mjs
 node cloudflare/monitor/build.mjs
-node --test cloudflare/watersheds/worker.test.mjs cloudflare/watersheds/native.test.mjs cloudflare/watersheds/app.test.mjs cloudflare/monitor/watershed-feed.test.mjs cloudflare/monitor/watershed-dashboard.test.mjs tests/emergency-telemetry-backup.test.mjs
+node --test cloudflare/watersheds/worker.test.mjs cloudflare/watersheds/native.test.mjs cloudflare/watersheds/app.test.mjs cloudflare/monitor/watershed-feed.test.mjs cloudflare/monitor/watershed-dashboard.test.mjs cloudflare/monitor/watershed-view.test.mjs tests/emergency-telemetry-backup.test.mjs
 python3 cloudflare/watersheds/transfer_test.py
 ```
 
-Use Node 24 for real SQLite transaction tests. **39 JavaScript checks and 3 Python checks pass.** CI repeats the checks and builds. Earlier isolated deployed writer and app runs each passed 19 checks. The December 2 live production run passed **24 checks**: health/scheduler, water quality/ratings, privacy, existing owner credentials, CSRF, ingest/control auth, real-packet replay, current portal overview/pH and embedded private history. Its sanitized receipt is `cutover-verification-2026-12-02.json`; the original is in isolated `native_acceptance_runs` under `production-cutover-20261202-v2`.
+Use Node 24 for real SQLite transaction tests. **42 JavaScript checks and 3 Python checks pass**, including initial dashboard entry, tab-return state retention and refresh behavior. CI repeats the checks and builds. Earlier isolated deployed writer and app runs each passed 19 checks. The December 2 live production run passed **24 checks**: health/scheduler, water quality/ratings, privacy, existing owner credentials, CSRF, ingest/control auth, real-packet replay, current portal overview/pH and embedded private history. Its sanitized receipt is `cutover-verification-2026-12-02.json`; the original is in isolated `native_acceptance_runs` under `production-cutover-20261202-v2`.
 
 Temporary verification bindings, production credentials and cron were removed from staging after the successful run. Unrelated legacy tests contain separate historical assumptions; these results do not imply every legacy repository test passes.
 

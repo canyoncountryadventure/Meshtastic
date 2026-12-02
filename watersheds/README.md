@@ -1,6 +1,6 @@
 # Southeastern Utah Watersheds
 
-Production workspace: <https://watersheds.canyoncountryecological.com/>. Live telemetry, alerts and history run on Cloudflare D1. Station cards open charts and history within the branded page. See [current deployment and rollback instructions](../cloudflare/watersheds/README.md).
+Production workspace: <https://watersheds.canyoncountryecological.com/>. Live telemetry, alerts and history run on Cloudflare D1. The original station selector, instrument cards, charts and history open directly within the branded page. See [current deployment and rollback instructions](../cloudflare/watersheds/README.md).
 
 The Vercel/Neon sections below are retained historical documentation.
 
