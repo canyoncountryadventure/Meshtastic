@@ -1,0 +1,63 @@
+# Native Cloudflare watershed monitoring
+
+## Production status — December 2, 2026
+
+Production ingestion, monitoring, owner administration, public subscriptions, alerts and emergency replay run on Cloudflare. The Heltec installed `heltec-v18-r1-20261201` through the existing signed OTA loader and confirmed its boot on December 1 at 11:35 PM MST. Config revision 37 disabled further installation. No manual USB flash is needed for this migration.
+
+The [branded watershed workspace](https://watersheds.canyoncountryecological.com/) lists watershed stations and relays directly. Each card opens charts, time ranges, historical measurements, calibration tables, CSV export and mesh routes within the same page. Its overview and pH chart now read D1. The former Neon overview connection and external dashboard shortcut were removed. See [portal source and deployment](../monitor/README.md).
+
+The [native application](https://cces-watersheds.raspy-lake-a7f4.workers.dev/) and [health endpoint](https://cces-watersheds.raspy-lake-a7f4.workers.dev/health) remain the service origin. Public data excludes all private stations, including Moab. The branded workspace retains Cloudflare Access and restricts watershed details to its existing administrator.
+
+## Resources
+
+| Resource | Identity |
+| --- | --- |
+| Native application/writer | `cces-watersheds` |
+| Watershed D1 | `63994aa2-c701-433c-8321-d2ea62564a04` |
+| Emergency telemetry KV | `942a9e6dd6144b82bbb30fbbea27784c` |
+| Branded monitoring portal | `cces-monitor` |
+| Gateway remote control and sensor 1/2 ingest | `cces-mesh-remote` |
+| Monitor D1 | `850bb203-caac-4695-bcc9-7ac10f97ad49` |
+| Isolated acceptance D1 | `7f48067f-accd-4d7e-8b6c-3e165d453862` |
+| Retained legacy source | Neon `bold-darkness-87270381` / `moab_watersheds` |
+| Installed gateway | [Heltec V18](https://github.com/canyoncountryadventure/firmware/tree/Heltec-Gateway-v18) |
+
+Sensors 1 and 2 retain their independent Cloudflare route. `mesh-remote.js` retains the deployed gateway Worker, including its native D1 pH route. Device identity, PKI, channels, Wi-Fi, calibration, allowlist, polling, watchdog and recovery settings are preserved. The firmware's `HELTEC-GATEWAY-V14` string identifies its retained protocol; the applied OTA label identifies V18.
+
+## Preserved data and alerts
+
+The restored backup verified **36,659 source rows across all 20 watershed tables** by full normalized content hashes: 30,187 observations, 5,991 water-quality records and 481 support/configuration rows. Original IDs, exact timestamps, raw payloads, zero values, station identities, ratings, calibration, QA/QC, alert state and deleted-observation tombstones are retained. Three legacy Mill Creek calibration points are separately retained in `archived_rating_points`. No curve was refitted.
+
+Native IDs advance above imported IDs without reusing deleted IDs. Stable packet identities make gateway retries idempotent. Whole valid batches commit with their durable alert work. The live acceptance replayed an actual native MX2001 packet and confirmed that it still had exactly one stored observation.
+
+Use PostgreSQL `row_to_json(t)` for exports through connectors that otherwise round timestamps. The legacy importer remains paused; do not reactivate source synchronization against native high-water IDs. Preserve the independent ZIP and restored SQLite backup.
+
+The previously authorized real Resend migration test was accepted. Provider acceptance does not confirm inbox delivery; the connected mailbox differs from the test recipient. No additional email was sent by the December 2 checks. Credentials remain in secret bindings.
+
+Alerts preserve strict crossings, hysteresis, freshness limits, offline resets, subscriber ownership, separate MX2501 handling, durable outbox entries, recipient claims, bounded retries and existing Resend idempotency keys. Native cron runs every minute and records its outcome and timestamp in `scheduler_health`.
+
+D1 outages are acknowledged only after durable KV storage succeeds. Each scheduled pass replays at most 25 packets; backups are removed only after confirmed storage or a deletion tombstone. KV is an outage spool, separate from the independent historical backup.
+
+## Build and verification
+
+```sh
+node cloudflare/watersheds/build.mjs
+node cloudflare/watersheds/build-app.mjs
+node cloudflare/monitor/build.mjs
+node --test cloudflare/watersheds/worker.test.mjs cloudflare/watersheds/native.test.mjs cloudflare/watersheds/app.test.mjs cloudflare/monitor/watershed-feed.test.mjs cloudflare/monitor/watershed-dashboard.test.mjs tests/emergency-telemetry-backup.test.mjs
+python3 cloudflare/watersheds/transfer_test.py
+```
+
+Use Node 24 for real SQLite transaction tests. **39 JavaScript checks and 3 Python checks pass.** CI repeats the checks and builds. Earlier isolated deployed writer and app runs each passed 19 checks. The December 2 live production run passed **24 checks**: health/scheduler, water quality/ratings, privacy, existing owner credentials, CSRF, ingest/control auth, real-packet replay, current portal overview/pH and embedded private history. Its sanitized receipt is `cutover-verification-2026-12-02.json`; the original is in isolated `native_acceptance_runs` under `production-cutover-20261202-v2`.
+
+Temporary verification bindings, production credentials and cron were removed from staging after the successful run. Unrelated legacy tests contain separate historical assumptions; these results do not imply every legacy repository test passes.
+
+## Operations and rollback
+
+Production settings: `APP_MODE=production`, `INGEST_ENABLED=true`, `ALERTS_ENABLED=true`, `ADMIN_WRITE_ENABLED=true`, `RUN_APP_ACCEPTANCE=false`. Preserve `DB`, `BACKUP`, owner/ingest/email secrets, compatibility date `2026-12-01`, 100 ms CPU limit and sampled logs. Cron is `* * * * *`. Staging remains on isolated test D1. Never enable destructive acceptance on production history.
+
+The retained Vercel URLs are compatibility/rollback resources. Their automatic heartbeat/backfill workflows and Git-triggered deployments are retired. The old Cloudflare alert proxy and source importer have no cron, and `SYNC_PAUSED=true` stays set. **Retain Vercel, Neon and backups throughout the December observation period.** The required 72-hour independent observation cannot be declared complete on December 2.
+
+The existing paid Workers plan and $5 monthly budget target remain. No R2 or extra subscription was enabled. Deployment settings do not create an account-wide invoice cap.
+
+The old Neon archive and CatMate database are separate dependencies outside this watershed cutover. Do not claim account-wide deletion readiness. Rollback requires coordinating alert ownership and reconciling Cloudflare-only records before restoring the exact V17 R5 endpoint build. Never factory erase the gateway or discard new measurements.
