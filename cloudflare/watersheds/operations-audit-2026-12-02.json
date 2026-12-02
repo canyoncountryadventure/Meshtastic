@@ -1,0 +1,63 @@
+{
+  "audited_at_utc": "2026-12-02T16:13:00Z",
+  "code_commit": "12134692ebeb288f21633761ebc4dda5fae60937",
+  "native_deployment": "e6a7ac215c3748e6acad6ec64103e7d1",
+  "deployed_modules_match_source": 20,
+  "changes": [
+    "Production health rejects stopped, failed or stale scheduler and missing required services",
+    "Shared manual health checks verify recent execution",
+    "Rating verification uses native Cloudflare active curves and points",
+    "Dashboard assets now trigger native CI validation",
+    "Existing gateway credential converted atomically to secret_text without changing value"
+  ],
+  "validation": {
+    "javascript_checks": 49,
+    "python_checks": 5,
+    "builds_passed": 3,
+    "github_native_validation": 46923198064,
+    "github_live_rating_validation": 46923198142,
+    "github_both_success": true
+  },
+  "live_ratings": [
+    {
+      "node": 1949224949,
+      "curve_version": 7,
+      "points": 3,
+      "readings_checked": 63
+    },
+    {
+      "node": 1683604927,
+      "curve_version": 2,
+      "points": 3,
+      "readings_checked": 5
+    },
+    {
+      "node": 1695962694,
+      "curve_version": 2,
+      "points": 2,
+      "readings_checked": 11
+    }
+  ],
+  "operations": {
+    "native_cron": "* * * * *",
+    "scheduler_last_success_utc": "2026-12-02T16:10:01.435Z",
+    "pending_backup_packets": 0,
+    "pending_ingest_alert_jobs": 0,
+    "pending_or_failed_email_deliveries": 0,
+    "last_neon_source_rows_confirmed_in_d1": 2,
+    "vercel_runtime_logs_last_30_minutes": 0
+  },
+  "recovery": {
+    "watershed_and_monitor_d1_current_bookmarks_available": true,
+    "watershed_and_monitor_d1_cutover_bookmarks_available": true,
+    "cutover_timestamp_utc": "2026-12-02T06:45:00Z",
+    "production_restore_performed": false,
+    "independent_historical_backup_retained": true
+  },
+  "remaining": [
+    "Complete the existing 72-hour independent observation; review is scheduled for December 5",
+    "Retain Vercel, Neon and historical backups throughout December",
+    "Test email accepted by provider; recipient inbox receipt is not independently confirmed",
+    "CatMate and old Neon archive are separate dependencies outside this watershed cutover"
+  ]
+}

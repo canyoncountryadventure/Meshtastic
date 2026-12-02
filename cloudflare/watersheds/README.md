@@ -36,7 +36,7 @@ The previously authorized real Resend migration test was accepted. Provider acce
 
 Alerts preserve strict crossings, hysteresis, freshness limits, offline resets, subscriber ownership, separate MX2501 handling, durable outbox entries, recipient claims, bounded retries and existing Resend idempotency keys. Native cron runs every minute and records its outcome and timestamp in `scheduler_health`. Production `/health` now returns HTTP 503 when that execution is missing, failed, more than five minutes old or implausibly future-dated, or when ingestion, alerts or backup are disabled. Staging does not require production cron.
 
-D1 outages are acknowledged only after durable KV storage succeeds. Each scheduled pass replays at most 25 packets; backups are removed only after confirmed storage or a deletion tombstone. KV is an outage spool, separate from the independent historical backup.
+D1 outages are acknowledged only after durable KV storage succeeds. Each scheduled pass replays at most 25 packets; backups are removed only after confirmed storage or a deletion tombstone. KV is an outage spool, separate from the independent historical backup. The December 2 audit also verified D1 Time Travel bookmarks for both production databases at cutover (`2026-12-02T06:45:00Z`) and at the time of the audit. This confirms recovery checkpoints are available; no production restore was performed.
 
 ## Build and verification
 
