@@ -46,9 +46,13 @@ export async function appFetch(request,env,ctx={waitUntil(){}}){
   if(path==='/api/ingest')return await ingest(request,env,ctx);
   if(path==='/health'||path==='/api/health'){
    await first(env.DB,'SELECT 1 AS ready');
-   const state=await first(env.DB,"SELECT value FROM app_state WHERE key='scheduler_health'");let scheduler=null;
-   try{if(state){const saved=JSON.parse(state.value);scheduler={ok:saved.ok,at:saved.at};}}catch{}
-   return json({ok:true,database:true,service:'cces-watersheds',storage:'cloudflare_d1',mode:env.APP_MODE||'preview',ingest_enabled:env.INGEST_ENABLED==='true',alerts_enabled:env.ALERTS_ENABLED==='true',backup_configured:Boolean(env.BACKUP),scheduler});
+   const state=await first(env.DB,"SELECT value FROM app_state WHERE key='scheduler_health'");let saved={};
+   try{if(state)saved=JSON.parse(state.value)||{};}catch{}
+   const age=(Date.now()-Date.parse(saved.at))/1000;
+   const scheduler={ok:saved.ok===true,at:saved.at||null,fresh:Number.isFinite(age)&&age>=-60&&age<=300,age_seconds:Number.isFinite(age)?Math.round(age):null,max_age_seconds:300};
+   const mode=env.APP_MODE||'preview',ingest_enabled=env.INGEST_ENABLED==='true',alerts_enabled=env.ALERTS_ENABLED==='true',backup_configured=Boolean(env.BACKUP);
+   const ok=mode!=='production'||(ingest_enabled&&alerts_enabled&&backup_configured&&scheduler.ok&&scheduler.fresh);
+   return json({ok,database:true,service:'cces-watersheds',storage:'cloudflare_d1',mode,ingest_enabled,alerts_enabled,backup_configured,scheduler},ok?200:503);
   }
   if(path.startsWith('/api/')){
    if(!['GET','POST'].includes(request.method))throw new ApiError('GET or POST required',405);

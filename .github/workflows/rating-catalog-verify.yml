@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/rating-catalog-verify.yml'
+      - 'tools/check_cloudflare*.py'
+      - 'cloudflare/watersheds/app-data.js'
+      - 'lib/watershed-rating.js'
       - 'lib/watershed-rating-catalog.js'
       - 'tests/watershed-rating-catalog.test.mjs'
       - 'api/readings.js'
@@ -21,26 +24,5 @@ jobs:
           persist-credentials: false
       - name: Regression tests
         run: node --test tests/watershed-rating-catalog.test.mjs
-      - name: Production readings and curve verification
-        run: |
-          python - <<'PY'
-          import json, math, time, urllib.request
-          base='https://meshtastic-ecru.vercel.app/api/readings'
-          for node,version,hours,points in [(1949224949,6,48,8),(1683604927,2,48,3),(1695962694,2,1440,2)]:
-              url=f'{base}?node={node}&hours={hours}&limit=1000&bucket_minutes=60&verify={int(time.time())}'
-              with urllib.request.urlopen(url,timeout=40) as response:
-                  result=json.load(response)
-              assert result['ok'], result
-              curve=next(c for c in result['rating_curves'] if int(c['node_num'])==node)
-              assert curve['curve_version']==version, curve
-              assert len(result['rating_curve_points'])==points,(node,result.get('rating_curve_warning'),len(result['rating_curve_points']))
-              readings=[r for r in result['readings'] if r.get('discharge_cfs') is not None]
-              assert readings, node
-              for r in readings:
-                  h=float(r['metrics']['water_level_ft'])
-                  expected=curve['coefficient_a']*max(0,h-curve['stage_offset_ft'])**curve['exponent_b']
-                  assert abs(r['discharge_cfs']-expected)<0.00051,(node,r['discharge_cfs'],expected)
-                  assert r['rating_curve_version']==version
-              r=readings[0]
-              print('LIVE',node,'v',version,'points',points,'checked',len(readings),'latest',r['observed_at'],r['metrics']['water_level_ft'],r['discharge_cfs'],r['discharge_rating_status'],flush=True)
-          PY
+      - name: Production Cloudflare health, readings and active curves
+        run: python3 tools/check_cloudflare.py --ratings

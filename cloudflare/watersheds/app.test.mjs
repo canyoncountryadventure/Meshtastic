@@ -16,6 +16,25 @@ const send=(env,body)=>call(env,'/api/ingest',body,{'x-ingest-key':env.INGEST_KE
 const signedOwner=async env=>(await ownerCookie(env)).split(';')[0];
 function rule(sqlite,extra={}){const r={id:1,node_num:1949224949,station_name:'Pack Creek',parameter:'water_level_ft',direction:'above',threshold:2,reset_value:1.5,recipients:JSON.stringify(['a@example.test','b@example.test']),...extra};const keys=Object.keys(r);sqlite.prepare('INSERT INTO alert_rules('+keys.join(',')+') VALUES('+keys.map(()=>'?').join(',')+')').run(...keys.map(k=>r[k]));}
 
+test('production health rejects missing, failed, stale and invalid scheduler state and recovers',async()=>{
+ const {env,sqlite}=database();env.APP_MODE='production';env.ALERTS_ENABLED='true';
+ assert.equal((await call(env,'/health')).status,503);
+ for(const value of ['broken',JSON.stringify({ok:true,at:'invalid'}),JSON.stringify({ok:false,at:new Date().toISOString()}),JSON.stringify({ok:true,at:new Date(Date.now()-360000).toISOString()}),JSON.stringify({ok:true,at:new Date(Date.now()+120000).toISOString()})]){
+  sqlite.prepare("INSERT OR REPLACE INTO app_state(key,value) VALUES('scheduler_health',?)").run(value);
+  assert.equal((await call(env,'/health')).status,503,value);
+ }
+ sqlite.prepare("UPDATE app_state SET value=? WHERE key='scheduler_health'").run(JSON.stringify({ok:true,at:new Date().toISOString()}));
+ const healthy=await call(env,'/api/health');assert.equal(healthy.status,200);assert.equal(healthy.data.scheduler.fresh,true);
+ for(const name of ['INGEST_ENABLED','ALERTS_ENABLED','BACKUP']){
+  const previous=env[name];env[name]=name==='BACKUP'?undefined:'false';
+  assert.equal((await call(env,'/health')).status,503,name);env[name]=previous;
+ }
+});
+test('isolated staging health does not require a production cron',async()=>{
+ const {env}=database();const result=await call(env,'/health');
+ assert.equal(result.status,200);assert.equal(result.data.scheduler.fresh,false);
+});
+
 test('complete application passes the native packet acceptance suite',async()=>{
  const {env}=database();const original=globalThis.fetch;globalThis.fetch=()=>{throw new Error('Unexpected external request');};
  try{const result=await runNativeAcceptance(env,appFetch,'application-local-v1');assert.equal(result.ok,true);assert.equal(result.checks,19);}finally{globalThis.fetch=original;}

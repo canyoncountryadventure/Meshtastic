@@ -1,3 +1,6 @@
 node_modules/
 .env*
 .vercel/
+
+# Local Python checker cache
+__pycache__/

@@ -2,9 +2,9 @@ name: Native Cloudflare validation
 on:
   push:
     branches: [main, cloudflare-native-ingest-20261201]
-    paths: ['cloudflare/**', 'lib/ingest-packet.js', 'lib/private-station-policy.js', 'lib/watershed-rating.js', '.github/workflows/cloudflare-native.yml']
+    paths: ['cloudflare/**', 'watersheds/**', 'tools/check_cloudflare*.py', 'tests/emergency-telemetry-backup.test.mjs', 'index.html', 'dashboard.css', 'dashboard.js', 'fishlake.js', 'network-sensors.js', 'combined-monitor.js', 'lib/ingest-packet.js', 'lib/private-station-policy.js', 'lib/watershed-rating.js', '.github/workflows/cloudflare-native.yml']
   pull_request:
-    paths: ['cloudflare/**', 'lib/ingest-packet.js', 'lib/private-station-policy.js', 'lib/watershed-rating.js', '.github/workflows/cloudflare-native.yml']
+    paths: ['cloudflare/**', 'watersheds/**', 'tools/check_cloudflare*.py', 'tests/emergency-telemetry-backup.test.mjs', 'index.html', 'dashboard.css', 'dashboard.js', 'fishlake.js', 'network-sensors.js', 'combined-monitor.js', 'lib/ingest-packet.js', 'lib/private-station-policy.js', 'lib/watershed-rating.js', '.github/workflows/cloudflare-native.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,6 +21,8 @@ jobs:
         run: node --test cloudflare/watersheds/worker.test.mjs cloudflare/watersheds/native.test.mjs cloudflare/watersheds/app.test.mjs cloudflare/monitor/watershed-feed.test.mjs cloudflare/monitor/watershed-dashboard.test.mjs cloudflare/monitor/watershed-view.test.mjs cloudflare/monitor/workspace-navigation.test.mjs tests/emergency-telemetry-backup.test.mjs
       - name: Transfer preservation checks
         run: python3 cloudflare/watersheds/transfer_test.py
+      - name: Production checker regression tests
+        run: python3 tools/check_cloudflare_test.py
       - name: Build watershed and monitor modules
         run: |
           node cloudflare/watersheds/build.mjs

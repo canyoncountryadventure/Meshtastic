@@ -32,9 +32,9 @@ Native IDs advance above imported IDs without reusing deleted IDs. Stable packet
 
 Use PostgreSQL `row_to_json(t)` for exports through connectors that otherwise round timestamps. The legacy importer remains paused; do not reactivate source synchronization against native high-water IDs. Preserve the independent ZIP and restored SQLite backup.
 
-The previously authorized real Resend migration test was accepted. Provider acceptance does not confirm inbox delivery; the connected mailbox differs from the test recipient. No additional email was sent by the December 2 checks. Credentials remain in secret bindings.
+The previously authorized real Resend migration test was accepted. Provider acceptance does not confirm inbox delivery; the connected mailbox differs from the test recipient. No additional email was sent by the December 2 checks. Credentials remain in secret bindings. The gateway Worker’s existing `GATEWAY_KEY` was converted atomically from a plain setting to `secret_text` during the December 2 audit, without changing its value or the device configuration.
 
-Alerts preserve strict crossings, hysteresis, freshness limits, offline resets, subscriber ownership, separate MX2501 handling, durable outbox entries, recipient claims, bounded retries and existing Resend idempotency keys. Native cron runs every minute and records its outcome and timestamp in `scheduler_health`.
+Alerts preserve strict crossings, hysteresis, freshness limits, offline resets, subscriber ownership, separate MX2501 handling, durable outbox entries, recipient claims, bounded retries and existing Resend idempotency keys. Native cron runs every minute and records its outcome and timestamp in `scheduler_health`. Production `/health` now returns HTTP 503 when that execution is missing, failed, more than five minutes old or implausibly future-dated, or when ingestion, alerts or backup are disabled. Staging does not require production cron.
 
 D1 outages are acknowledged only after durable KV storage succeeds. Each scheduled pass replays at most 25 packets; backups are removed only after confirmed storage or a deletion tombstone. KV is an outage spool, separate from the independent historical backup.
 
@@ -46,9 +46,11 @@ node cloudflare/watersheds/build-app.mjs
 node cloudflare/monitor/build.mjs
 node --test cloudflare/watersheds/worker.test.mjs cloudflare/watersheds/native.test.mjs cloudflare/watersheds/app.test.mjs cloudflare/monitor/watershed-feed.test.mjs cloudflare/monitor/watershed-dashboard.test.mjs cloudflare/monitor/watershed-view.test.mjs cloudflare/monitor/workspace-navigation.test.mjs tests/emergency-telemetry-backup.test.mjs
 python3 cloudflare/watersheds/transfer_test.py
+python3 tools/check_cloudflare_test.py
+python3 tools/check_cloudflare.py --ratings
 ```
 
-Use Node 24 for real SQLite transaction tests. **45 JavaScript checks and 3 Python checks pass**, including initial dashboard entry, tab-return state retention and refresh behavior. CI repeats the checks and builds. Earlier isolated deployed writer and app runs each passed 19 checks. The December 2 live production run passed **24 checks**: health/scheduler, water quality/ratings, privacy, existing owner credentials, CSRF, ingest/control auth, real-packet replay, current portal overview/pH and embedded private history. Its sanitized receipt is `cutover-verification-2026-12-02.json`; the original is in isolated `native_acceptance_runs` under `production-cutover-20261202-v2`.
+Use Node 24 for real SQLite transaction tests. **49 JavaScript checks (including the two legacy catalog regression checks) and 5 Python checks pass**, including initial dashboard entry, tab-return state retention and refresh behavior. CI repeats the checks and builds, including changes to the packaged dashboard assets. The manual health workflows share the same scheduler-aware checker. Production rating verification uses Cloudflare and its currently published curve and point catalog, rather than the retired Vercel endpoint or a hard-coded old Pack Creek curve version. Earlier isolated deployed writer and app runs each passed 19 checks. The December 2 live production run passed **24 checks**: health/scheduler, water quality/ratings, privacy, existing owner credentials, CSRF, ingest/control auth, real-packet replay, current portal overview/pH and embedded private history. Its sanitized receipt is `cutover-verification-2026-12-02.json`; the original is in isolated `native_acceptance_runs` under `production-cutover-20261202-v2`.
 
 Temporary verification bindings, production credentials and cron were removed from staging after the successful run. Unrelated legacy tests contain separate historical assumptions; these results do not imply every legacy repository test passes.
 

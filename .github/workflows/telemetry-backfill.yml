@@ -10,20 +10,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Verify native Cloudflare monitoring
-        run: |
-          python3 - <<'PY'
-          import json
-          import urllib.request
-
-          request = urllib.request.Request(
-              'https://cces-watersheds.raspy-lake-a7f4.workers.dev/health',
-              headers={'User-Agent': 'CCES-Migration-Health/1.0'})
-          with urllib.request.urlopen(request, timeout=30) as response:
-              data = json.load(response)
-          assert data.get('ok') and data.get('storage') == 'cloudflare_d1'
-          assert data.get('ingest_enabled') and data.get('alerts_enabled')
-          assert data.get('backup_configured')
-          print('Native Cloudflare ingestion, alerts and backup are configured.')
-          print('Scheduled alert processing and backup replay run in Cloudflare every minute.')
-          PY
+      - uses: actions/checkout@v4
+      - name: Verify production storage and recent scheduler execution
+        run: python3 tools/check_cloudflare.py
