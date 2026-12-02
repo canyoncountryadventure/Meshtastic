@@ -1,0 +1,36 @@
+{
+  "version": "production-cutover-20261202-v2",
+  "ok": 1,
+  "details": {
+    "ok": true,
+    "checks": 24,
+    "names": [
+      "native-production-health",
+      "recent-successful-scheduler",
+      "http-/",
+      "http-/admin",
+      "http-/api/water-quality",
+      "http-/api/rating-curves",
+      "public-data-privacy",
+      "public-private-node-denied",
+      "existing-owner-login",
+      "owner-alert-settings",
+      "owner-private-node-access",
+      "owner-cross-origin-mutation-denied",
+      "ingest-auth-required",
+      "cc01-control-auth-required",
+      "cc01-control-compatible",
+      "native-field-packet-present",
+      "native-field-packet-idempotent-replay",
+      "replay-retains-single-observation",
+      "live-portal-summary-from-d1",
+      "portal-private-data-denied",
+      "live-portal-ph-from-native-d1",
+      "embedded-chart-html-on-branded-route",
+      "embedded-owner-private-history",
+      "embedded-client-denied"
+    ],
+    "at": "2026-12-02T15:20:16.895Z"
+  },
+  "completed_at": "2026-12-02T15:20:16.895Z"
+}

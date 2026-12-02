@@ -1,6 +1,8 @@
 # Southeastern Utah Watersheds
 
-Production monitoring site: https://seutahwatersheds.vercel.app.
+Production workspace: <https://watersheds.canyoncountryecological.com/>. Live telemetry, alerts and history run on Cloudflare D1. Station cards open charts and history within the branded page. See [current deployment and rollback instructions](../cloudflare/watersheds/README.md).
+
+The Vercel/Neon sections below are retained historical documentation.
 
 ## Unified telemetry (October 28, 2026)
 

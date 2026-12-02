@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS native_ingest_alert_queue (
  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','processed')),
  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
+CREATE INDEX IF NOT EXISTS native_ingest_alert_pending ON native_ingest_alert_queue(status,reading_id);
 CREATE TRIGGER IF NOT EXISTS native_station_required
  BEFORE INSERT ON creek_observations
  WHEN NOT EXISTS(SELECT 1 FROM creek_stations WHERE node_num=NEW.node_num AND enabled=1)

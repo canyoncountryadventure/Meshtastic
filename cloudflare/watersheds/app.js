@@ -46,7 +46,9 @@ export async function appFetch(request,env,ctx={waitUntil(){}}){
   if(path==='/api/ingest')return await ingest(request,env,ctx);
   if(path==='/health'||path==='/api/health'){
    await first(env.DB,'SELECT 1 AS ready');
-   return json({ok:true,database:true,service:'cces-watersheds',storage:'cloudflare_d1',mode:env.APP_MODE||'preview',ingest_enabled:env.INGEST_ENABLED==='true',alerts_enabled:env.ALERTS_ENABLED==='true'});
+   const state=await first(env.DB,"SELECT value FROM app_state WHERE key='scheduler_health'");let scheduler=null;
+   try{if(state){const saved=JSON.parse(state.value);scheduler={ok:saved.ok,at:saved.at};}}catch{}
+   return json({ok:true,database:true,service:'cces-watersheds',storage:'cloudflare_d1',mode:env.APP_MODE||'preview',ingest_enabled:env.INGEST_ENABLED==='true',alerts_enabled:env.ALERTS_ENABLED==='true',backup_configured:Boolean(env.BACKUP),scheduler});
   }
   if(path.startsWith('/api/')){
    if(!['GET','POST'].includes(request.method))throw new ApiError('GET or POST required',405);
@@ -105,7 +107,12 @@ export default {
  },
  async scheduled(_controller,env){
   if(env.INGEST_ENABLED!=='true')return;
-  await replayBackups(env);
-  if(env.ALERTS_ENABLED==='true')await processAlerts(env);
+  try{
+   const backup=await replayBackups(env),alerts=env.ALERTS_ENABLED==='true'?await processAlerts(env):{disabled:true};
+   await run(env.DB,"INSERT INTO app_state(key,value) VALUES('scheduler_health',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",JSON.stringify({ok:true,at:now(),backup,alerts}));
+  }catch(error){
+   await run(env.DB,"INSERT INTO app_state(key,value) VALUES('scheduler_health',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",JSON.stringify({ok:false,at:now(),kind:error.name})).catch(()=>{});
+   throw error;
+  }
  }
 };
