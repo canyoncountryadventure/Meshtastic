@@ -1,0 +1,10 @@
+{
+ "crons":[],
+ "functions":{"api/*.js":{"maxDuration":30}},
+ "routes":[
+  {"handle":"filesystem"},
+  {"src":"/api/(.*)","dest":"https://cces-watersheds.raspy-lake-a7f4.workers.dev/api/$1"},
+  {"src":"/(.*)","status":307,"headers":{"Location":"https://cces-watersheds.raspy-lake-a7f4.workers.dev/$1"}}
+ ],
+ "git":{"deploymentEnabled":false}
+}

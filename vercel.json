@@ -29,12 +29,7 @@
       ]
     }
   ],
-  "crons": [
-    {
-      "path": "/api/watershed-heartbeat",
-      "schedule": "0 12 * * *"
-    }
-  ],
+  "crons": [],
   "redirects": [
     {
       "source": "/watershed",

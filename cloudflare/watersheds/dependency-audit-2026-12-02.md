@@ -1,5 +1,7 @@
 # Neon and Vercel dependency audit — December 2, 2026
 
+Follow-up: the Vercel heartbeat is retired, all 146 remaining historical records are archived and verified in D1, and the Google queue check is complete. Two incorrectly synced Moab readings were recovered. KV remains the selected emergency buffer after 12 real Cloudflare acceptance checks. See [final verification](backup-final-verification-2026-12-02.json). The findings below describe the earlier inventory before those fixes.
+
 This inventory inspected the connected Vercel team (six projects), the single connected Neon project and its main application databases. Runtime log observations cover the previous 50 minutes and are application log entries, not a complete request or visitor census. PostgreSQL write counters were sampled twice; inspector reads also create connections and transactions.
 
 ## Current services

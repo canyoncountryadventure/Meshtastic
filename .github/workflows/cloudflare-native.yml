@@ -2,9 +2,9 @@ name: Native Cloudflare validation
 on:
   push:
     branches: [main, cloudflare-native-ingest-20261201]
-    paths: ['cloudflare/**', 'watersheds/**', 'tools/check_cloudflare*.py', 'tests/emergency-telemetry-backup.test.mjs', 'index.html', 'dashboard.css', 'dashboard.js', 'fishlake.js', 'network-sensors.js', 'combined-monitor.js', 'lib/ingest-packet.js', 'lib/private-station-policy.js', 'lib/watershed-rating.js', '.github/workflows/cloudflare-native.yml']
+    paths: ['cloudflare/**', 'vercel.json', 'api/watershed-heartbeat.js', '.github/workflows/mesh-heartbeat.yml', 'watersheds/**', 'tools/check_cloudflare*.py', 'tests/emergency-telemetry-backup.test.mjs', 'index.html', 'dashboard.css', 'dashboard.js', 'fishlake.js', 'network-sensors.js', 'combined-monitor.js', 'lib/ingest-packet.js', 'lib/private-station-policy.js', 'lib/watershed-rating.js', '.github/workflows/cloudflare-native.yml']
   pull_request:
-    paths: ['cloudflare/**', 'watersheds/**', 'tools/check_cloudflare*.py', 'tests/emergency-telemetry-backup.test.mjs', 'index.html', 'dashboard.css', 'dashboard.js', 'fishlake.js', 'network-sensors.js', 'combined-monitor.js', 'lib/ingest-packet.js', 'lib/private-station-policy.js', 'lib/watershed-rating.js', '.github/workflows/cloudflare-native.yml']
+    paths: ['cloudflare/**', 'vercel.json', 'api/watershed-heartbeat.js', '.github/workflows/mesh-heartbeat.yml', 'watersheds/**', 'tools/check_cloudflare*.py', 'tests/emergency-telemetry-backup.test.mjs', 'index.html', 'dashboard.css', 'dashboard.js', 'fishlake.js', 'network-sensors.js', 'combined-monitor.js', 'lib/ingest-packet.js', 'lib/private-station-policy.js', 'lib/watershed-rating.js', '.github/workflows/cloudflare-native.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: '24'
       - name: Native writer, privacy, alerts, backup and portal checks
-        run: node --test cloudflare/watersheds/worker.test.mjs cloudflare/watersheds/native.test.mjs cloudflare/watersheds/app.test.mjs cloudflare/monitor/watershed-feed.test.mjs cloudflare/monitor/watershed-dashboard.test.mjs cloudflare/monitor/watershed-view.test.mjs cloudflare/monitor/workspace-navigation.test.mjs tests/emergency-telemetry-backup.test.mjs
+        run: node --test cloudflare/watersheds/worker.test.mjs cloudflare/watersheds/native.test.mjs cloudflare/watersheds/app.test.mjs cloudflare/monitor/watershed-feed.test.mjs cloudflare/monitor/watershed-dashboard.test.mjs cloudflare/monitor/watershed-view.test.mjs cloudflare/monitor/workspace-navigation.test.mjs tests/emergency-telemetry-backup.test.mjs cloudflare/vercel-retirement/retirement.test.mjs
       - name: Transfer preservation checks
         run: python3 cloudflare/watersheds/transfer_test.py
       - name: Production checker regression tests
@@ -27,4 +27,5 @@ jobs:
         run: |
           node cloudflare/watersheds/build.mjs
           node cloudflare/watersheds/build-app.mjs
+          node cloudflare/watersheds/build-backup-acceptance.mjs
           node cloudflare/monitor/build.mjs

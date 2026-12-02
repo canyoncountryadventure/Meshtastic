@@ -1,38 +1,13 @@
-name: Meshtastic station heartbeat
+name: Meshtastic native health (manual)
 on:
-  # Retired: live station telemetry and alerts moved to moab_watersheds.
-  # Retain manual dispatch for historical troubleshooting only.
   workflow_dispatch:
-
 permissions:
-  id-token: write
   contents: read
-
 jobs:
-  station-heartbeat:
+  native-health:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 3
     steps:
-      - name: Check Meshtastic stations for delayed packets
-        run: |
-          python - <<'PY'
-          import json
-          import os
-          import urllib.request
-
-          base = os.environ['ACTIONS_ID_TOKEN_REQUEST_URL']
-          authorization = os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']
-          separator = '&' if '?' in base else '?'
-          url = base + separator + 'audience=meshtastic-station-heartbeat'
-          request = urllib.request.Request(url, headers={'Authorization': 'Bearer ' + authorization})
-          with urllib.request.urlopen(request, timeout=20) as response:
-              token = json.load(response)['value']
-          check = urllib.request.Request(
-              'https://meshtastic-ecru.vercel.app/api/alerts?heartbeat=mesh',
-              headers={'Authorization': 'Bearer ' + token})
-          with urllib.request.urlopen(check, timeout=45) as response:
-              data = json.load(response)
-          if not data.get('ok'):
-              raise RuntimeError('Meshtastic delayed-station check did not succeed')
-          print('Meshtastic heartbeat: ' + str(data.get('checked',0)) + ' rules checked.')
-          PY
+      - uses: actions/checkout@v4
+      - name: Check native Cloudflare health without evaluating legacy alerts
+        run: python3 tools/check_cloudflare.py

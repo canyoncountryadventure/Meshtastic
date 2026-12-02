@@ -6,6 +6,7 @@ import {ownerCookie,subscriberCookie,hash} from './app-auth.js';
 import {evaluateQueue,evaluateOffline,dispatch} from './app-alerts.js';
 import {replayBackups} from './app-backup.js';
 import {runNativeAcceptance} from './native-acceptance.js';
+import {normalizePackets,storeNativePackets} from './native.js';
 
 const packet=(id,type='mx2001',payload={water_level_ft:1,temperature_c:10},node=1949224949)=>({from:node,type,packet_id:id,timestamp:Math.floor(Date.now()/1000),payload,radio:{rssi:-90,snr:5,hops_away:2}});
 async function call(env,path,body,headers={}){
@@ -132,4 +133,30 @@ test('database outages are acknowledged only after durable backup and replay pre
  const result=await send({...env,DB:broken},packet(77));assert.equal(result.status,201);assert.equal(result.data.backed_up,1);assert.equal(kv.size,1);
  assert.equal((await send({...env,DB:broken,BACKUP:undefined},packet(78))).status,503);
  const replay=await replayBackups(env);assert.equal(replay.replayed,1);assert.equal(kv.size,0);assert.equal(sqlite.prepare('SELECT packet_id FROM creek_observations').get().packet_id,'mesh:1949224949:77');
+});
+
+const blePacket=timestamp=>({from:2740603892,type:'telemetry',packet_id:3422552066,timestamp,payload:{temperature:0,temperature_c:0,source:'heltec_ble',logger_model:'MX2203'}});
+test('direct BLE packet IDs can restart without dropping later observations or duplicating legacy retries',async()=>{
+ const {env,sqlite}=database(),old=blePacket(1793266470),next=blePacket(1795541657);
+ const {rows}=await normalizePackets(old),legacy={...rows[0],packet_id:rows[0].legacy_packet_id};delete legacy.legacy_packet_id;
+ await storeNativePackets(env.DB,[legacy]);
+ assert.equal((await send(env,old)).data.stored,0);
+ assert.equal((await send(env,next)).data.stored,1);
+ assert.equal((await send(env,next)).data.stored,0);
+ assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM creek_observations').get().n,2);
+ assert.match(sqlite.prepare('SELECT packet_id FROM creek_observations WHERE packet_id!=?').get(legacy.packet_id).packet_id,/:ble:2026-11-24T17:34:17.000Z$/);
+});
+test('BLE outage spool distinguishes restarted IDs and clears a replay already present under its legacy ID',async()=>{
+ const {env,sqlite,kv}=database(),old=blePacket(1793266470),next=blePacket(1795541657),broken={prepare(){throw Error('D1 unavailable');},batch(){throw Error('D1 unavailable');}};
+ const {rows}=await normalizePackets(old),legacy={...rows[0],packet_id:rows[0].legacy_packet_id};delete legacy.legacy_packet_id;
+ await storeNativePackets(env.DB,[legacy]);
+ assert.equal((await send({...env,DB:broken},old)).status,201);
+ assert.equal((await send({...env,DB:broken},next)).status,201);assert.equal(kv.size,2);
+ assert.equal((await replayBackups(env)).replayed,2);assert.equal(kv.size,0);
+ assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM creek_observations').get().n,2);
+});
+test('legacy BLE deletion tombstones block resurrection while allowing a later measurement with the reused radio ID',async()=>{
+ const {env,sqlite}=database(),old=blePacket(1793266470),next=blePacket(1795541657),{rows}=await normalizePackets(old);
+ sqlite.prepare('INSERT INTO telemetry_deleted_observations(original_source_id,removal_reason,observation) VALUES(1,?,?)').run('Test deleted legacy observation',JSON.stringify({packet_id:rows[0].legacy_packet_id,observed_at:rows[0].observed_at}));
+ assert.equal((await send(env,old)).data.stored,0);assert.equal((await send(env,next)).data.stored,1);
 });

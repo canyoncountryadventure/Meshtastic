@@ -11,10 +11,21 @@ function canonicalJson(value){
  if(value&&typeof value==='object')return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+canonicalJson(value[k])).join(',')+'}';
  return JSON.stringify(value);
 }
+function directBleLegacyId(body){
+ const id=body?.packet_id??body?.packetId??body?.id??body?.packet?.id;
+ const seconds=Number(body.timestamp),timed=(Number.isFinite(seconds)&&seconds>0&&Number.isFinite(new Date(seconds*1000).getTime()))||(typeof body.observed_at==='string'&&Number.isFinite(Date.parse(body.observed_at)));
+ if(body.payload?.source!=='heltec_ble'||id===undefined||id===null||String(id)===''||!timed)return null;
+ return `mesh:${body?.from??body?.node_num??body?.sender??'unknown'}:${id}`;
+}
 export async function packetIdentity(body){
  if(body.type==='mx2501')return 'mx2501:'+nodeNumber(body)+':'+body.packet_id;
  const id=body?.packet_id??body?.packetId??body?.id??body?.packet?.id;
- if(id!==undefined&&id!==null&&String(id)!=='')return `mesh:${body?.from??body?.node_num??body?.sender??'unknown'}:${id}`;
+ if(id!==undefined&&id!==null&&String(id)!==''){
+  const base=`mesh:${body?.from??body?.node_num??body?.sender??'unknown'}:${id}`;
+  // Direct BLE sequence IDs restart after gateway boots; observation time is
+  // stable across retries and distinguishes measurements after a restart.
+  return directBleLegacyId(body)?base+':ble:'+observedIso(body):base;
+ }
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(canonicalJson(body)));
  return 'sha256:'+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
 }
@@ -34,6 +45,7 @@ export async function normalizePackets(input){
  const rows=await Promise.all(active.map(async body=>({
   node_num:nodeNumber(body),station_name:KNOWN_STATIONS.get(nodeNumber(body)),
   packet_id:await packetIdentity(body),observed_at:observedIso(body),received_at:received,
+  ...(directBleLegacyId(body)?{legacy_packet_id:directBleLegacyId(body)} : {}),
   telemetry_type:telemetryType(body),temperature_c:temperatureC(body),
   metrics:JSON.stringify(body.payload),radio:JSON.stringify(radioObject(body)),raw:JSON.stringify(body)
  })));
@@ -52,7 +64,9 @@ export async function storeNativePackets(db,rows){
   json_extract(j.value,'$.temperature_c'),json_extract(j.value,'$.metrics'),json_extract(j.value,'$.radio'),
   json_extract(j.value,'$.raw'),json_extract(j.value,'$.packet_id')
  FROM json_each(?) j CROSS JOIN starting
- WHERE NOT EXISTS(SELECT 1 FROM telemetry_deleted_observations d WHERE json_extract(d.observation,'$.packet_id')=json_extract(j.value,'$.packet_id'))
+ WHERE NOT EXISTS(SELECT 1 FROM telemetry_deleted_observations d WHERE json_extract(d.observation,'$.packet_id')=json_extract(j.value,'$.packet_id')
+  OR (json_extract(d.observation,'$.packet_id')=json_extract(j.value,'$.legacy_packet_id') AND (json_extract(d.observation,'$.observed_at') IS NULL OR julianday(json_extract(d.observation,'$.observed_at'))=julianday(json_extract(j.value,'$.observed_at')))))
+ AND NOT EXISTS(SELECT 1 FROM creek_observations o WHERE o.packet_id=json_extract(j.value,'$.legacy_packet_id') AND o.node_num=json_extract(j.value,'$.node_num') AND o.telemetry_type=json_extract(j.value,'$.telemetry_type') AND julianday(o.observed_at)=julianday(json_extract(j.value,'$.observed_at')))
  ON CONFLICT(packet_id) WHERE packet_id IS NOT NULL DO NOTHING
  RETURNING source_id AS id,node_num,station_name,observed_at,received_at,telemetry_type,temperature_c,metrics,radio`;
  const results=await db.batch([

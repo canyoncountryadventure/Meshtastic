@@ -1,0 +1,73 @@
+{
+  "verified_at_utc": "2026-12-02T16:45:48.900038+00:00",
+  "native_deployment": "763f318eb65c449bb610313a4987184b",
+  "meshtastic_vercel_deployment": "dpl_2PzsLLH2zdzDMC1yU9T7gMyd8mCM",
+  "vercel_projects_changed": [
+    "meshtastic"
+  ],
+  "catmate_stays_in_neon": true,
+  "selected_emergency_buffer": "Cloudflare KV; D1 replay every minute",
+  "google_backup": {
+    "title": "SE Utah Watersheds - Emergency Telemetry Backup",
+    "rows": 32,
+    "synced": 32,
+    "pending": 0,
+    "historical_measurements_recovered": 2,
+    "reason": "Direct BLE packet ID reuse after gateway restart",
+    "original_raw_and_observation_and_reception_times_preserved": true,
+    "live_dependency": false
+  },
+  "archival_snapshots": {
+    "neondb.rating_curves": 9,
+    "neondb.rating_curve_points": 53,
+    "neondb.alert_deliveries": 40,
+    "neondb.alert_rules": 5,
+    "neondb.app_migrations": 7,
+    "google_sheets.telemetry_backup": 32,
+    "total": 146,
+    "sha256_verified": true,
+    "active_curves_changed": false,
+    "historical_emails_queued": 0
+  },
+  "real_kv_acceptance": {
+    "database": "7f48067f-accd-4d7e-8b6c-3e165d453862",
+    "namespace": "28ae671c051b4737b4c79cbf932a9177",
+    "checks_passed": 12,
+    "production_outage_forced": false,
+    "test_alerts_enabled": false,
+    "test_credential_removed": true,
+    "test_public_endpoint_disabled": true,
+    "test_queue_remaining": 0,
+    "checks": [
+      "D1 outage acknowledged only after real KV save",
+      "No D1 observation written during simulated outage",
+      "D1 plus KV failure refuses acknowledgement",
+      "Real KV preserves complete raw packet and zero-valued metrics",
+      "Duplicate outage upload is acknowledged safely",
+      "Failed replay retains durable KV packet",
+      "Recovery replays the real KV packet into isolated D1",
+      "D1 recovery preserves packet identity, raw JSON and zero values",
+      "Retry after recovery does not duplicate observation",
+      "Exactly one recovered observation exists",
+      "KV item removed only after confirmed D1 recovery",
+      "No email delivery created by isolated acceptance"
+    ]
+  },
+  "local_validation": {
+    "javascript_checks": 53,
+    "python_checks": 5,
+    "builds": 4
+  },
+  "retirement": {
+    "old_heartbeat_http_status": 410,
+    "temporary_handoff_http_status": 404,
+    "old_api_health_http_status": 200,
+    "cron_configuration": [],
+    "unrelated_vercel_projects_changed": false
+  },
+  "production_retries": {
+    "old_and_recovered_packets": 4,
+    "new_observations": 0
+  },
+  "production_health_and_all_three_current_ratings_passed": true
+}
