@@ -25,7 +25,7 @@ const KNOWN_STATIONS = new Map([
   [3943979587, 'Whitepine'], // !eb145a43, battery-only relay
 ]);
 
-const ACCEPTED_TYPES = new Set(['telemetry', 'device', 'mx2001', 'rock_test', 'soil', 'water_distance']);
+const ACCEPTED_TYPES = new Set(['telemetry', 'device', 'mx2001', 'rock_test', 'soil', 'water_distance', 'mx2501']);
 const PAUSED_INGEST_NODES = new Set([3388602087]);
 const MAX_BATCH_SIZE = 64;
 
@@ -83,6 +83,7 @@ function observedIso(body) {
 function telemetryType(body) {
   if (body.type === 'device') return 'device';
   if (body.type === 'mx2001') return 'mx2001';
+  if (body.type === 'mx2501') return 'mx2501';
   if (body.type === 'rock_test') return 'rock_test';
   if (body.type === 'soil') return 'soil';
   if (body.type === 'water_distance') return 'water_distance';
@@ -127,6 +128,17 @@ function validate(body) {
     throw new Error(`Node ${nodeNum} is not an approved telemetry station`);
   }
 
+  if (body.type === 'mx2501') {
+    const p=body.payload;
+    const range=(v,lo,hi)=>typeof v==='number'&&Number.isFinite(v)&&v>=lo&&v<=hi;
+    const uint=(v,max)=>Number.isInteger(v)&&v>=0&&v<=max;
+    const mac=typeof p.logger_mac==='string'?p.logger_mac.toUpperCase():'';
+    if (![1949224949,1683604927].includes(nodeNum)||!uint(body.from,4294967295)||!uint(body.packet_id,4294967295)||body.packet_id===0||
+        p.protocol!==1||p.logger_model!=='MX2501'||!/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(mac)||mac==='00:00:00:00:00:00'||mac==='FF:FF:FF:FF:FF:FF'||
+        (nodeNum===1949224949&&mac!=='D6:72:72:0F:FD:05')||!uint(p.sequence,65535)||
+        !range(p.ph,0,14)||!range(p.temperature_c,-20,60)||!range(p.electrode_mv,-512,512))
+      throw new Error('Invalid MX2501 telemetry or source');
+  }
   if (body.type === 'telemetry' && temperatureC(body) === null) {
     throw new Error('Telemetry packet has no temperature');
   }
@@ -263,7 +275,7 @@ export default async function handler(req, res) {
     const backedUp = [];
     for (const body of activeBodies) {
       const node_num = nodeNumber(body);
-      const packetId = stablePacketId(body);
+      const packetId = body.type==='mx2501'?('mx2501:'+node_num+':'+body.packet_id):stablePacketId(body);
       const watershed = isWatershedNode(node_num);
       try {
         let reading;
@@ -274,7 +286,8 @@ export default async function handler(req, res) {
             observed_at: observedIso(body), telemetry_type: telemetryType(body),
             temperature_c: temperatureC(body), metrics: body.payload, radio: radioObject(body), raw: body,
           });
-          if (!reading.duplicate) creekReadings.push(reading);
+          // MX2501 temperature is an independent instrument, not the MX2001 alert source.
+          if (!reading.duplicate && body.type!=='mx2501') creekReadings.push(reading);
         } else {
           await ensureDatabaseReady(sql);
           await ensureMainPacketSchema(sql);

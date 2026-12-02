@@ -1,6 +1,7 @@
 (() => {
 'use strict';
-const DASHBOARD_BUILD = '20261201-pack-creek-firmware-flash';
+const DASHBOARD_BUILD = '20261201-neon-pc-mc-ph';
+const phStation=node=>[1949224949,1683604927].includes(Number(node));
 // Pack Creek sensor firmware installation, field-reported by operator (MST).
 const PACK_FIRMWARE_EVENTS=[
  {time:Date.parse('2026-11-30T19:45:00Z'),label:'Sensor firmware installed',stamp:'Nov 30, 2026 · 12:45 PM MST'},
@@ -417,14 +418,14 @@ function renderConditions(){
  if(state.node===1949224949){$('ratingNote').textContent+=!rated?' No HOBO MX2001 packet available.':stage(rated)===null?' Latest HOBO stage invalid; discharge unavailable.':flow(rated)===null?' Latest HOBO stage has no discharge estimate.':' HOBO MX2001 only.';}
  const newest=state.latest[0];$('observationStatus').textContent=newest?'Latest observation · '+date(newest.observed_at):'No '+station.name+' measurements available';
  renderTrends();renderHoboFloodWarning();renderSensorDiagnostics();
-  $('phCard').hidden=state.node!==1949224949;
+  $('phCard').hidden=!phStation(state.node);
   $('phValue').textContent=value(state.phLatest?ph(state.phLatest):null,2);
   $('phTime').textContent=state.phError?'pH feed temporarily unavailable':state.phLatest?'Received '+date(state.phLatest.observed_at):'Awaiting first pH reading';
-  document.querySelectorAll('[data-metric]').forEach(b=>{b.hidden=(b.dataset.metric==='ph'&&state.node!==1949224949)||(b.dataset.metric==='flow'&&!station.flow)||(b.dataset.metric==='stage'&&(temperatureOnly||radioOnly))||(b.dataset.metric==='temp'&&(state.node===1695962694||radioOnly))||(b.dataset.metric==='elevation'&&!groundwater);b.setAttribute('aria-pressed',String(b.dataset.metric===state.metric));if(b.dataset.metric==='temp')b.textContent=temperatureOnly?'Air temperature':groundwater?'Groundwater temperature':'Water temperature';if(b.dataset.metric==='stage')b.textContent=groundwater?'Water depth above logger':'Creek stage';});
+  document.querySelectorAll('[data-metric]').forEach(b=>{b.hidden=(b.dataset.metric==='ph'&&!phStation(state.node))||(b.dataset.metric==='flow'&&!station.flow)||(b.dataset.metric==='stage'&&(temperatureOnly||radioOnly))||(b.dataset.metric==='temp'&&(state.node===1695962694||radioOnly))||(b.dataset.metric==='elevation'&&!groundwater);b.setAttribute('aria-pressed',String(b.dataset.metric===state.metric));if(b.dataset.metric==='temp')b.textContent=temperatureOnly?'Air temperature':groundwater?'Groundwater temperature':'Water temperature';if(b.dataset.metric==='stage')b.textContent=groundwater?'Water depth above logger':'Creek stage';});
   metrics.stage.label=groundwater?'Water depth above logger':'Creek stage';metrics.temp.label=temperatureOnly?'Air temperature':groundwater?'Groundwater temperature':'Water temperature';
 }
 function selectStation(){
- if(state.metric==='ph'&&state.node!==1949224949)state.metric=site().radioOnly?'battery':['relay','air'].includes(site().kind)?'temp':site().kind==='groundwater'?'elevation':site().flow?'flow':'stage';
+ if(state.metric==='ph'&&!phStation(state.node))state.metric=site().radioOnly?'battery':['relay','air'].includes(site().kind)?'temp':site().kind==='groundwater'?'elevation':site().flow?'flow':'stage';
  ensureMeasurementMarkup();
  state.readings=state.allReadings.filter(r=>Number(r.node_num)===state.node);state.latest=state.allLatest.filter(r=>Number(r.node_num)===state.node);state.recent=state.allRecent.filter(r=>Number(r.node_num)===state.node);state.measurementPage=0;
  if(['relay','air'].includes(site().kind)&&['flow','stage','elevation'].includes(state.metric))state.metric='temp';else if(state.metric==='elevation'&&site().kind!=='groundwater')state.metric=site().flow?'flow':'stage';else if(site().kind==='groundwater'&&['flow','stage'].includes(state.metric))state.metric='elevation';else if(state.metric==='flow'&&!site().flow)state.metric='stage';
@@ -579,12 +580,12 @@ async function load(){
  document.querySelectorAll('[data-hours]').forEach(b=>b.disabled=true);
  try{
  const phNode=state.node,phHours=state.hours;
- const phRequest=phNode===1949224949?fetch('/api/pack-creek-ph?hours='+Math.min(8760,phHours),{cache:'no-store',signal:AbortSignal.timeout(12000)}).then(async r=>{if(!r.ok)throw Error('pH HTTP '+r.status);const d=await r.json();if(!d.ok||!Array.isArray(d.readings))throw Error('Invalid pH feed');return d;}).catch(()=>null):Promise.resolve(null);
+ const phRequest=phStation(phNode)?fetch('/api/pack-creek-ph?node='+phNode+'&hours='+Math.min(8760,phHours),{cache:'no-store',signal:AbortSignal.timeout(12000)}).then(async r=>{if(!r.ok)throw Error('pH HTTP '+r.status);const d=await r.json();if(!d.ok||!Array.isArray(d.readings))throw Error('Invalid pH feed');return d;}).catch(()=>null):Promise.resolve(null);
  const trendRequest=state.node===2004386937&&state.hours!==720?fetch('/api/watershed-readings?hours=720',{cache:'no-store'}).then(async r=>r.ok?await r.json():null).catch(()=>null):Promise.resolve(null);
  const response=await fetch('/api/watershed-readings?hours='+state.hours+'&node='+state.node,{cache:'no-store'});if(!response.ok)throw new Error('Watershed API HTTP '+response.status);const data=await response.json();if(!data.ok||!Array.isArray(data.readings)||!Array.isArray(data.latest))throw new Error('Invalid response');
  const trendData=await trendRequest;
  const phData=await phRequest;
- if(state.node===phNode&&state.hours===phHours){const asReading=r=>r&&Number.isFinite(r.ph)&&r.ph>=0&&r.ph<=14&&Number.isFinite(Date.parse(r.received_at))?{node_num:1949224949,telemetry_type:'mx2501',observed_at:r.received_at,metrics:{ph:r.ph,source:'auto'}}:null;state.phReadings=(phData?.readings||[]).map(asReading).filter(Boolean);state.phLatest=asReading(phData?.latest);state.phError=phNode===1949224949&&!phData;state.phTruncated=phData?.truncated===true;}
+ if(state.node===phNode&&state.hours===phHours){const asReading=r=>r&&Number.isFinite(r.ph)&&r.ph>=0&&r.ph<=14&&Number.isFinite(Date.parse(r.received_at))?{node_num:phNode,telemetry_type:'mx2501',observed_at:r.received_at,metrics:{ph:r.ph,source:'auto'}}:null;state.phReadings=(phData?.readings||[]).map(asReading).filter(Boolean);state.phLatest=asReading(phData?.latest);state.phError=phStation(phNode)&&!phData;state.phTruncated=phData?.truncated===true;}
  state.allLatest=data.latest.filter(valid).sort((a,b)=>new Date(b.observed_at)-new Date(a.observed_at));state.allReadings=data.readings.filter(valid).sort((a,b)=>new Date(b.observed_at)-new Date(a.observed_at));
  if(state.node===2004386937)state.trendReadings=(trendData?.readings||data.readings).filter(valid).filter(r=>Number(r.node_num)===2004386937);
  else state.trendReadings=[];
@@ -595,7 +596,7 @@ async function load(){
  finally{state.busy=false;$('refresh').disabled=false;$('refresh').textContent='↻ Refresh readings';document.querySelectorAll('[data-hours]').forEach(b=>b.disabled=false);}
 }
 $('refresh').addEventListener('click',load);
-$('stationSelect').addEventListener('change',e=>{state.node=Number(e.target.value);if(state.metric==='ph'&&state.node!==1949224949)state.metric=site().radioOnly?'battery':['relay','air'].includes(site().kind)?'temp':site().kind==='groundwater'?'elevation':site().flow?'flow':'stage';$('phCard').hidden=state.node!==1949224949;document.querySelector('[data-metric="ph"]').hidden=state.node!==1949224949;if(site().kind==='groundwater'){state.hours=SINCE_INCEPTION_HOURS;state.metric='elevation';}else if(site().radioOnly){if(state.hours===SINCE_INCEPTION_HOURS)state.hours=12;state.metric='battery';}else if(state.hours===SINCE_INCEPTION_HOURS){state.hours=12;state.metric=['relay','air'].includes(site().kind)?'temp':site().flow?'flow':'stage';}document.querySelectorAll('[data-hours]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.hours)===state.hours)));document.querySelectorAll('[data-metric]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.metric===state.metric)));load();});
+$('stationSelect').addEventListener('change',e=>{state.node=Number(e.target.value);state.phLatest=null;state.phReadings=[];state.phError=false;$('phValue').textContent='—';$('phTime').textContent='Loading pH…';if(state.metric==='ph'&&!phStation(state.node))state.metric=site().radioOnly?'battery':['relay','air'].includes(site().kind)?'temp':site().kind==='groundwater'?'elevation':site().flow?'flow':'stage';$('phCard').hidden=!phStation(state.node);document.querySelector('[data-metric="ph"]').hidden=!phStation(state.node);if(site().kind==='groundwater'){state.hours=SINCE_INCEPTION_HOURS;state.metric='elevation';}else if(site().radioOnly){if(state.hours===SINCE_INCEPTION_HOURS)state.hours=12;state.metric='battery';}else if(state.hours===SINCE_INCEPTION_HOURS){state.hours=12;state.metric=['relay','air'].includes(site().kind)?'temp':site().flow?'flow':'stage';}document.querySelectorAll('[data-hours]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.hours)===state.hours)));document.querySelectorAll('[data-metric]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.metric===state.metric)));load();});
 document.addEventListener('click',e=>{
  if(e.target?.id==='measurementPrev'&&state.measurementPage>0){state.measurementPage--;renderRows();}
  if(e.target?.id==='measurementNext'){const count=state.readings.filter(r=>r.telemetry_type!=='device'||battery(r)!==null||batteryVoltage(r)!==null).length;if((state.measurementPage+1)*state.measurementPageSize<count){state.measurementPage++;renderRows();}}
