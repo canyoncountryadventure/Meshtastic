@@ -1,0 +1,69 @@
+{
+  "verified_at_utc": "2026-12-02T20:20:12.914663+00:00",
+  "scheduled_export": {
+    "worker": "cces-paul-share",
+    "cron_utc": "0 * * * *",
+    "last_success_utc": "2026-12-02T20:00:49.956Z",
+    "last_source_id": 2000000000216,
+    "new_rows": 3,
+    "total_observations": 42,
+    "source_eligible_through_cursor": 42,
+    "duplicates": 0,
+    "out_of_scope_observations": 0,
+    "unapproved_scientific_keys": 0,
+    "verification_evidence": "Neon destination success timestamp and inserted-row count, plus exact D1-to-Neon count reconciliation through the exported cursor"
+  },
+  "reader": {
+    "verified_current_user": "paul_bigquery",
+    "export_read": true,
+    "export_write": false,
+    "raw_observations_read": false,
+    "raw_stations_read": false
+  },
+  "stations": {
+    "Pack Creek": {
+      "instrument": "MX2001",
+      "observations": 21,
+      "rating_version": 7,
+      "rating_points": 3
+    },
+    "Matheson": {
+      "environment_observations": 14,
+      "mx2001_observations": 7
+    },
+    "Mill Creek": {
+      "observations": 0,
+      "rating_version": 2,
+      "rating_points": 3,
+      "excluded_start_utc": "2026-12-02T08:00:00Z",
+      "excluded_end_utc_inclusive": "2026-12-02T21:00:00Z"
+    },
+    "South Cottonwood Creek": {
+      "observations": 0,
+      "rating_version": 2,
+      "rating_points": 2
+    }
+  },
+  "native_services": {
+    "scheduler_success_utc": "2026-12-02T20:16:01.456Z",
+    "pending_backup_keys": 0,
+    "pending_ingest_alert_jobs": 0,
+    "pending_or_failed_email_jobs": 0,
+    "gateway_heartbeat_utc": "2026-12-02T20:08:40Z",
+    "gateway_uptime_seconds": 48804,
+    "gateway_queue_depth": 0
+  },
+  "new_regression_tests": 5,
+  "production_worker_changed": false,
+  "vercel_projects_changed": [],
+  "catmate_changed": false,
+  "bigquery_destination_job_verified": false,
+  "export_observability": {
+    "previously_enabled": false,
+    "now_enabled": true,
+    "head_sampling_rate": 1,
+    "source_and_destination_bindings_preserved": true,
+    "hourly_cron_preserved": true,
+    "first_run_log_record_available": false
+  }
+}
