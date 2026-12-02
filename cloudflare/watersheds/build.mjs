@@ -1,0 +1,11 @@
+import {readFile,mkdir,writeFile} from 'node:fs/promises';
+const root=new URL('./',import.meta.url);
+const read=path=>readFile(new URL(path,root),'utf8');
+const catalog=JSON.parse(await read('catalog.json'));
+const rating=(await read('../../lib/watershed-rating.js')).replaceAll('export ','');
+const privacy=(await read('../../lib/private-station-policy.js')).replaceAll('export ','');
+const worker=(await read('worker.js')).replace(/^import .*;\n/gm,'');
+const bundle=`const catalog=${JSON.stringify(catalog)};\nconst {rateReadings}=(()=>{${rating};return {rateReadings};})();\nconst {PRIVATE_STATION_IDS}=(()=>{${privacy};return {PRIVATE_STATION_IDS};})();\n${worker}`;
+await mkdir(new URL('dist/',root),{recursive:true});
+await writeFile(new URL('dist/worker.mjs',root),bundle);
+console.log('Built watershed Worker ('+Buffer.byteLength(bundle)+' bytes)');
