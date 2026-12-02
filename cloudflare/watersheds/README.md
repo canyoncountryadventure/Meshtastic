@@ -16,7 +16,7 @@ This is the isolated Cloudflare shadow replica for the existing Meshtastic water
 | Existing dashboard | <https://seutahwatersheds.vercel.app/> |
 | Source baseline commit | `15a7d4ac813f1a777f0cd0084df11165dcccb88a` |
 
-The earlier `cces-watershed-ingest-staging` and `cces-moab-staging` resources are retained. Existing `cces-monitor`, `cces-monitor-ingest`, `cces-mesh-remote`, firmware KV storage, and the alert scheduler are separate resources.
+The earlier `cces-watershed-ingest-staging` and `cces-moab-staging` resources are retained. Existing `cces-monitor`, `cces-monitor-ingest`, `cces-mesh-remote`, firmware KV storage, and the alert scheduler are separate resources. The existing Cloudflare alert scheduler was verified live with HTTP 200, two consecutive successful runs and no current error during this migration. Its existing production alert flow remains active.
 
 ## What the replica preserves
 
@@ -31,9 +31,10 @@ The source Neon project also contains other databases, including the legacy arch
 ```sh
 node cloudflare/watersheds/build.mjs
 node --test cloudflare/watersheds/worker.test.mjs
+(cd cloudflare/watersheds && python3 transfer_test.py)
 ```
 
-No bundler or extra package is required. The build inlines the checked-in catalog and existing rating/privacy functions. `dist/` is generated and ignored. The seven local tests cover identity-preserving replay, exact JSON and zero values, invalid input, authentication, private station filtering, pH, calibrated discharge, batch upserts and streaming request bounds. Live checks must additionally exercise the deployed D1 binding and bridge.
+No bundler or extra package is required. The build inlines the checked-in catalog and existing rating/privacy functions. `dist/` is generated and ignored. The seven Worker tests and three transfer-verifier tests cover identity-preserving replay, exact JSON and zero values, invalid input, authentication, private station filtering, pH, calibrated discharge, batch upserts and streaming request bounds. Live checks must additionally exercise the deployed D1 binding and bridge.
 
 Some unrelated tests already fail on the unchanged baseline: old private-node expectations, old asset-version assertions, old routing expectations, and equality of the two previously divergent watershed implementations. The migration does not change those production files. Do not interpret the passing migration suite as a clean full-repository test run.
 
@@ -59,7 +60,7 @@ Create a private JSON file outside the repository with `dsn`, `migrationKey`, an
 python3 -u cloudflare/watersheds/transfer.py /absolute/private/connection.json /absolute/private/watershed-baseline
 ```
 
-The script first saves each source table as a consistent per-table snapshot. It uploads independent bounded batches with stable upserts, reads every destination row back, and compares row counts plus SHA-256 over normalized complete row contents. JSON object order, SQL numeric formatting and timezone spelling normalize; microsecond timestamps and every actual value remain significant. A mismatch stops the transfer. The private `manifest.json` records each table's source count, destination count and both hashes. Keep snapshots and manifests out of this public repository. Save a compressed backup independently before retiring either database.
+The script first saves each source table as a consistent per-table snapshot. It uploads independent bounded batches with stable upserts, reads every destination row back, and compares row counts plus SHA-256 over normalized complete row contents. JSON object order, SQL numeric formatting and timezone spelling normalize; microsecond timestamps and every actual value remain significant. A mismatch stops the transfer. `--resume` reuses privately saved source snapshots and verified manifest checkpoints after an interrupted transfer; it does not silently recapture a different source baseline. The private `manifest.json` records each table's source count, destination count and both hashes. Keep snapshots and manifests out of this public repository. Save a compressed backup independently before retiring either database.
 
 The baseline is not a single cross-table transaction. Production continues ingesting while the baseline is copied. Final cutover requires a new source/destination reconciliation, including mutable and deleted rows, after writers are coordinated. Content verification of the baseline alone does not prove future replication or final application parity.
 

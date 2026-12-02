@@ -57,8 +57,12 @@ def canonical(row,columns):
 def main():
     config=json.loads(pathlib.Path(sys.argv[1]).read_text());out=pathlib.Path(sys.argv[2]);out.mkdir(parents=True,exist_ok=True)
     auth={'x-migration-key':config['migrationKey']}
-    manifests={}
+    manifest_path=out/'manifest.json'
+    manifests=json.loads(manifest_path.read_text()) if '--resume' in sys.argv and manifest_path.exists() else {}
     for table,columns in CATALOG['groups'].items():
+        if '--resume' in sys.argv and manifests.get(table,{}).get('verified') and (out/(table+'.json')).exists():
+            print(json.dumps({'table':table,'verified_checkpoint':True,'source_rows':manifests[table]['source_rows']}),flush=True)
+            continue
         keys=CATALOG['pkeys'][table]
         order=','.join('"'+key+'"' for key in keys)
         # One source query provides a consistent per-table snapshot, saved before
