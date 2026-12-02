@@ -56,5 +56,8 @@
       "destination": "https://seutahwatersheds.vercel.app/notifications",
       "permanent": true
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": false
+  }
 }
