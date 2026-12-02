@@ -1,6 +1,6 @@
 (() => {
 'use strict';
-const DASHBOARD_BUILD = '20261201-neon-pc-mc-ph';
+const DASHBOARD_BUILD = '20261201-ph-measurement-table';
 const phStation=node=>[1949224949,1683604927].includes(Number(node));
 // Pack Creek sensor firmware installation, field-reported by operator (MST).
 const PACK_FIRMWARE_EVENTS=[
@@ -13,7 +13,7 @@ const site=()=>SITES[state.node];
 const state={node:1949224949,hours:12,metric:'flow',readings:[],latest:[],recent:[],allRecent:[],allReadings:[],allLatest:[],trendReadings:[],stationInfo:[],ratingMeasurements:[],sampleIntervalHours:null,sensorEvents:[],cc01Polling:null,backupReadings:false,measurementPage:0,measurementPageSize:12,busy:false,phReadings:[],phLatest:null,phError:false,phTruncated:false};
 const n=value=>value===null||value===undefined||value===''?null:Number.isFinite(Number(value))?Number(value):null;
 const SPARE_RAK_CUTOVER_MS=Date.parse('2026-10-29T00:00:00Z');
-const valid=r=>!(Number(r.node_num)===1252758033&&new Date(r.observed_at).getTime()<SPARE_RAK_CUTOVER_MS)&&!(Number(r.node_num)===2004386937&&r.telemetry_type==='mx2001'&&new Date(r.observed_at).getTime()<MATHESON_MX_FINAL_INSTALLED_AT)&&Object.hasOwn(SITES,Number(r.node_num))&&(r.telemetry_type==='device'||(SITES[Number(r.node_num)].radioOnly?false:(['relay','air'].includes(SITES[Number(r.node_num)].kind)?r.telemetry_type==='environment':Number(r.node_num)===2004386937?['rugged_troll','mx2001','environment'].includes(r.telemetry_type):(SITES[Number(r.node_num)].mxOnly?r.telemetry_type==='mx2001':['water_distance','mx2001'].includes(r.telemetry_type)))));
+const valid=r=>!(Number(r.node_num)===1252758033&&new Date(r.observed_at).getTime()<SPARE_RAK_CUTOVER_MS)&&!(Number(r.node_num)===2004386937&&r.telemetry_type==='mx2001'&&new Date(r.observed_at).getTime()<MATHESON_MX_FINAL_INSTALLED_AT)&&Object.hasOwn(SITES,Number(r.node_num))&&(r.telemetry_type==='device'||(r.telemetry_type==='mx2501'&&phStation(r.node_num)&&ph(r)!==null)||(SITES[Number(r.node_num)].radioOnly?false:(['relay','air'].includes(SITES[Number(r.node_num)].kind)?r.telemetry_type==='environment':Number(r.node_num)===2004386937?['rugged_troll','mx2001','environment'].includes(r.telemetry_type):(SITES[Number(r.node_num)].mxOnly?r.telemetry_type==='mx2001':['water_distance','mx2001'].includes(r.telemetry_type)))));
 const stage=r=>r?.metrics?.stage_calibrated===false||r?.metrics?.distance_valid===false?null:n(r?.metrics?.water_level_ft);
 const temp=r=>{if(!['rugged_troll','mx2001','environment'].includes(r?.telemetry_type))return null;const fahrenheit=n(r?.metrics?.temperature_f),celsius=n(r?.temperature_c??r?.metrics?.temperature_c);return fahrenheit!==null?fahrenheit:celsius!==null?celsius*9/5+32:null;};
 const battery=r=>{const v=n(r?.metrics?.battery_level??r?.metrics?.battery_percent??r?.metrics?.battery_pct);return r?.telemetry_type==='device'&&v!==null&&v>=0&&v<=100?v:null;};
@@ -512,7 +512,14 @@ function renderChart(){
  $('chart').innerHTML=svg+'</svg>';
  $('chart').querySelectorAll('.chart-dot').forEach(dot=>{const show=()=>{$('chartReadout').textContent=dot.getAttribute('aria-label');};dot.addEventListener('pointerenter',show);dot.addEventListener('focus',show);dot.addEventListener('click',show);});
 }
+const phTemperature=r=>r.telemetry_type==='mx2501'&&n(r.metrics?.temperature_c??r.temperature_c)!==null?n(r.metrics?.temperature_c??r.temperature_c)*9/5+32:null;
+const phElectrode=r=>r.telemetry_type==='mx2501'?n(r.metrics?.electrode_mv):null;
 function recentColumns(){
+ const phColumns=phStation(state.node)?[
+  {label:'pH',cell:r=>r.telemetry_type==='mx2501'?value(ph(r),2):'—',cls:'measurement-value'},
+  {label:'MX2501 water · °F',cell:r=>value(phTemperature(r),1),cls:'measurement-value'},
+  {label:'Electrode · mV',cell:r=>value(phElectrode(r),2),cls:'measurement-value'}
+ ]:[];
  const batteryColumns=[
   {label:'Battery · %',cell:r=>r.telemetry_type==='device'?value(battery(r),0):'—',cls:'measurement-value'},
   {label:'Battery · V',cell:r=>r.telemetry_type==='device'?value(batteryVoltage(r),3):'—',cls:'measurement-value'}
@@ -547,7 +554,7 @@ function recentColumns(){
   {label:'HOBO stage · ft',cell:r=>r.telemetry_type==='mx2001'?displayStage(stage(r)):'—',cls:'measurement-value'},
   {label:'Est. flow · cfs',cell:r=>r.telemetry_type==='mx2001'?value(flow(r))+(r.discharge_rating_status?.startsWith('extrapolated')?'*':''):'—',cls:'measurement-value'},
   {label:'HOBO water · °F',cell:r=>r.telemetry_type==='mx2001'?value(temp(r),1):'—',cls:'measurement-value'},
-  ...batteryColumns
+  ...phColumns,...batteryColumns
  ];
  return [
   ...common,
@@ -555,7 +562,7 @@ function recentColumns(){
   {label:'HOBO stage · ft',cell:r=>r.telemetry_type==='mx2001'?displayStage(stage(r)):'—',cls:'measurement-value'},
   {label:'Flow · cfs',cell:r=>r.telemetry_type===(state.node===1949224949?'mx2001':'water_distance')?value(flow(r))+(flow(r)!==null&&r.discharge_rating_status?.startsWith('extrapolated')?'*':''):'—',cls:'measurement-value'},
   {label:'HOBO water · °F',cell:r=>r.telemetry_type==='mx2001'?value(temp(r),1):'—',cls:'measurement-value'},
-  ...batteryColumns
+  ...phColumns,...batteryColumns
  ];
 }
 function renderRows(){
@@ -607,6 +614,7 @@ $('export').addEventListener('click',()=>{
  const groundwater=site().kind==='groundwater',mxOnly=site().mxOnly===true,radioOnly=site().radioOnly===true;
  const headers=radioOnly?['observed_at_UTC','observed_at_Mountain_Time','station','sensor','battery_percent','battery_voltage_v','mesh_hops','last_relay','receiving_gateway','rssi_dbm','snr_db','transmission_source']:groundwater?['observed_at_UTC','observed_at_Mountain_Time','station','sensor','sensor_depth_below_top_of_casing_ft','water_above_logger_ft','water_surface_elevation_ft','water_temperature_F','battery_percent','battery_voltage_v','mesh_hops','last_relay','receiving_gateway','rssi_dbm','snr_db','transmission_source']:mxOnly?['observed_at_UTC','observed_at_Mountain_Time','station','sensor','stage_ft','water_temperature_F','battery_percent','battery_voltage_v','mesh_hops','last_relay','receiving_gateway','rssi_dbm','snr_db','transmission_source']:['observed_at_UTC','observed_at_Mountain_Time','station','sensor','stage_ft','ultrasonic_stage_ft','hobo_stage_ft','estimated_discharge_cfs','rating_status',['relay','air'].includes(site().kind)?'air_temperature_F':'water_temperature_F','battery_percent','battery_voltage_v','mesh_hops','last_relay','receiving_gateway','rssi_dbm','snr_db','transmission_source'];
  const rows=radioOnly?state.readings.map(r=>[r.observed_at,date(r.observed_at),site().name,r.telemetry_type,battery(r),batteryVoltage(r),routeHops(r),routeHasData(r)?routeRelay(r):'',routeHasData(r)?routeGateway(r):'',n(radio(r).rssi),n(radio(r).snr),transmissionLabel(r)]):groundwater?state.readings.map(r=>[r.observed_at,date(r.observed_at),site().name,r.telemetry_type,mathesonSensorDepth(r),stage(r),mathesonElevation(r),temp(r),battery(r),batteryVoltage(r),routeHops(r),routeHasData(r)?routeRelay(r):'',routeHasData(r)?routeGateway(r):'',n(radio(r).rssi),n(radio(r).snr),transmissionLabel(r)||'']):mxOnly?state.readings.map(r=>[r.observed_at,date(r.observed_at),site().name,r.telemetry_type,r.telemetry_type==='mx2001'?stage(r):null,r.telemetry_type==='mx2001'?temp(r):null,battery(r),batteryVoltage(r),routeHops(r),routeHasData(r)?routeRelay(r):'',routeHasData(r)?routeGateway(r):'',n(radio(r).rssi),n(radio(r).snr),transmissionLabel(r)||'']):state.readings.map(r=>[r.observed_at,date(r.observed_at),site().name,r.telemetry_type,stage(r),r.telemetry_type==='water_distance'?stage(r):null,r.telemetry_type==='mx2001'?stage(r):null,flow(r),flow(r)!==null?(r.discharge_rating_status||''):'',temp(r),battery(r),batteryVoltage(r),routeHops(r),routeHasData(r)?routeRelay(r):'',routeHasData(r)?routeGateway(r):'',n(radio(r).rssi),n(radio(r).snr),transmissionLabel(r)||'']);
+ if(phStation(state.node)){headers.push('ph','mx2501_water_temperature_F','electrode_mv');rows.forEach((row,i)=>{const r=state.readings[i];row.push(r.telemetry_type==='mx2501'?ph(r):null,phTemperature(r),phElectrode(r));});}
  const csv=[headers,...rows].map(row=>row.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\r\n');
  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=site().name.toLowerCase().replaceAll(' ','-')+'-'+(state.hours===SINCE_INCEPTION_HOURS?'since-inception':state.hours+'h')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
