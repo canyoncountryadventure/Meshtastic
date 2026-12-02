@@ -1,0 +1,61 @@
+import {rateReadings} from '../../lib/watershed-rating.js';
+import {PRIVATE_STATION_IDS} from '../../lib/private-station-policy.js';
+import {ApiError,all,first,parse,decodeReading,placeholders,number} from './app-common.js';
+export const privateStation=id=>PRIVATE_STATION_IDS.includes(Number(id));
+const TYPES=['environment','device','mx2001','mx2501','water_distance','soil','rock_test','rugged_troll'];
+export async function stations(db,includePrivate=false){
+ return (await all(db,'SELECT node_num,station_name,waterbody,station_type,rating_curve FROM creek_stations WHERE enabled=1 ORDER BY station_name'))
+  .filter(s=>includePrivate||!privateStation(s.node_num)).map(s=>({...s,rating_curve:s.rating_curve?parse(s.rating_curve):null}));
+}
+export async function readData(db,hours=168,includePrivate=false,node=null){
+ const list=await stations(db,includePrivate),ids=list.map(s=>s.node_num);
+ if(node!==null&&!list.some(s=>s.node_num===node))throw new ApiError(privateStation(node)?'Private station login required':'Station unavailable',privateStation(node)?403:404);
+ if(!ids.length)return {stations:[],readings:[],latest:[],recent:[],sensor_events:[],rating_measurements:[],cc01_polling:null,sample_interval_hours:null};
+ const historyIds=node===null?ids:[node],bucket=hours>=8760?86400:hours>=2160?21600:hours>=1440?7200:0;
+ const cutoff=new Date(Date.now()-Math.min(hours,1000000)*3600000).toISOString();
+ const fields='o.source_id AS id,o.node_num,s.station_name,o.observed_at,o.received_at,o.telemetry_type,o.temperature_c,o.metrics,o.radio';
+ const filter=`o.node_num IN (${placeholders(historyIds)})`;
+ const historySql=bucket?`WITH ranked AS(SELECT o.*,ROW_NUMBER() OVER(PARTITION BY o.node_num,o.telemetry_type,CAST(unixepoch(o.observed_at)/? AS INTEGER) ORDER BY o.observed_at DESC,o.source_id DESC) AS rank FROM creek_observations o WHERE ${filter} AND o.observed_at>=?) SELECT ${fields} FROM ranked o JOIN creek_stations s USING(node_num) WHERE rank=1 ORDER BY o.observed_at DESC LIMIT 12000`:
+  `SELECT ${fields} FROM creek_observations o JOIN creek_stations s USING(node_num) WHERE ${filter} AND o.observed_at>=? ORDER BY o.observed_at DESC LIMIT 25000`;
+ // Indexed per-station/type seeks avoid rescanning the complete archive on refresh.
+ const latestSql=`WITH types(type) AS(SELECT value FROM json_each(?)) SELECT ${fields} FROM creek_stations s CROSS JOIN types t JOIN creek_observations o ON o.source_id=(SELECT x.source_id FROM creek_observations x WHERE x.node_num=s.node_num AND x.telemetry_type=t.type ORDER BY x.observed_at DESC,x.source_id DESC LIMIT 1) WHERE s.node_num IN (${placeholders(ids)}) ORDER BY o.node_num,o.telemetry_type`;
+ const [history,latest,recent,measurements,events,controls,archived]=await Promise.all([
+  all(db,historySql,...(bucket?[bucket,...historyIds,cutoff]:[...historyIds,cutoff])),
+  all(db,latestSql,JSON.stringify(TYPES),...ids),
+  all(db,`SELECT ${fields} FROM creek_observations o JOIN creek_stations s USING(node_num) WHERE o.node_num IN (${placeholders(ids)}) AND o.observed_at>=? ORDER BY o.observed_at DESC LIMIT 1500`,...ids,new Date(Date.now()-86400000).toISOString()),
+  all(db,`SELECT p.* FROM creek_rating_measurements p WHERE p.node_num IN (${placeholders(ids)}) AND NOT(p.node_num=1949224949 AND p.entry_key LIKE 'pack-v6-%') ORDER BY p.node_num,p.stage_ft,p.point_id`,...ids),
+  all(db,"SELECT * FROM cc01_sensor_events WHERE node_num=1695962694 ORDER BY received_at DESC,id DESC LIMIT 100"),
+  first(db,'SELECT water_enabled,hobo_enabled,applied_water_enabled,applied_hobo_enabled,applied_at FROM cc01_gateway_control WHERE id=1'),
+  all(db,`SELECT * FROM archived_rating_points WHERE node_num IN (${placeholders(ids)}) ORDER BY node_num,stage_ft`,...ids)
+ ]);
+ const curves=list.filter(s=>s.rating_curve?.active===true).map(s=>({...s.rating_curve,node_num:s.node_num}));
+ const rate=rows=>rateReadings(rows.map(decodeReading).filter(r=>r.node_num!==1252758033||Date.parse(r.observed_at)>=Date.parse('2026-10-29T00:00:00Z')),curves);
+ const seen=new Set(),sensor_events=events.filter(e=>{if(seen.has(e.sensor))return false;seen.add(e.sensor);return true;});
+ const cc01_polling=controls?Object.fromEntries(Object.entries(controls).map(([k,v])=>[k,k.endsWith('_enabled')&&v!==null?Boolean(v):v])):null;
+ return {stations:list.map(s=>({...s,rating_curve:s.rating_curve?.active===true?s.rating_curve:null})),readings:rate(history),latest:rate(latest),recent:rate(recent),
+  rating_measurements:[...measurements.map(m=>({...m,included_in_rating:Boolean(m.included_in_rating)})),...archived.filter(p=>!measurements.some(m=>m.node_num===p.node_num&&m.stage_ft===p.stage_ft)).map(p=>({...p,point_id:`archive-${p.node_num}-${p.curve_version}-${p.stage_ft}`,discharge_cfs:p.final_discharge_cfs,point_quality:p.point_type,included_in_rating:Boolean(p.included),rating_curve_version:p.curve_version}))],sensor_events,cc01_polling,sample_interval_hours:bucket?bucket/3600:null};
+}
+export async function waterQuality(db){
+ const [sites,parameters,samples]=await Promise.all([
+  all(db,'SELECT site_id,site_code,mlid,drainage,site_name,sort_order,latitude,longitude FROM water_quality_sites WHERE active=1 ORDER BY sort_order,site_name'),
+  all(db,'SELECT parameter_code,parameter_name,unit,category,decimals,sort_order FROM water_quality_parameters WHERE active=1 ORDER BY sort_order'),
+  all(db,'SELECT r.record_id AS sample_id,r.site_id,s.site_code,s.mlid,s.drainage,s.site_name,r.sampled_at,r.trip_id,r.source_site_name,r.notes,r.measurements,r.source_document,r.source_row_number FROM water_quality_records r JOIN water_quality_sites s USING(site_id) WHERE s.active=1 ORDER BY r.sampled_at DESC,r.record_id DESC LIMIT 10000')
+ ]);return {sites,parameters,samples:samples.map(s=>({...s,measurements:parse(s.measurements)}))};
+}
+export async function phHistory(db,node,hours){
+ if(![1949224949,1683604927].includes(node)||!Number.isInteger(hours)||hours<1||hours>8760)throw new ApiError('Invalid pH station or hours');
+ const base="SELECT observed_at AS received_at,json_extract(metrics,'$.ph') AS ph FROM creek_observations WHERE node_num=? AND telemetry_type='mx2501' AND json_type(metrics,'$.ph') IN ('integer','real')";
+ const [rows,latest]=await Promise.all([all(db,base+' AND observed_at>=? ORDER BY observed_at DESC,source_id DESC LIMIT 20000',node,new Date(Date.now()-hours*3600000).toISOString()),first(db,base+' ORDER BY observed_at DESC,source_id DESC LIMIT 1',node)]);
+ const safe=r=>r&&number(r.ph)!==null&&r.ph>=0&&r.ph<=14?{ph:r.ph,received_at:new Date(r.received_at).toISOString()}:null;
+ return {latest:safe(latest),readings:rows.map(safe).filter(Boolean).reverse(),truncated:rows.length===20000};
+}
+export async function ratingCatalog(db,node=null,includePrivate=false){
+ const list=(await stations(db,includePrivate)).filter(s=>node===null||s.node_num===node),curves=list.filter(s=>s.rating_curve?.active===true).map(s=>({...s.rating_curve,node_num:s.node_num,station_name:s.station_name}));
+ const rows=await all(db,'SELECT * FROM creek_rating_measurements WHERE included_in_rating=1 ORDER BY (rating_curve_version IS NOT NULL) DESC,point_id');
+ const points=new Map();
+ for(const p of rows){const c=curves.find(c=>c.node_num===p.node_num);if(!c||Number(p.rating_curve_version??p.rating_version)!==Number(c.curve_version))continue;const k=p.node_num+':'+p.stage_ft;if(!points.has(k))points.set(k,{node_num:p.node_num,curve_version:c.curve_version,measurement_date:p.measurement_date,measurement_time_local:p.measurement_time_local,stage_ft:p.stage_ft,observed_discharge_cfs:p.observed_discharge_cfs,final_discharge_cfs:p.discharge_cfs,point_type:p.point_quality,included:true,notes:p.notes});}
+ const cotton=curves.find(c=>c.node_num===1695962694);
+ if(cotton)for(const p of await all(db,'SELECT * FROM creek_rating_points WHERE node_num=1695962694 AND observed_discharge_cfs IS NOT NULL ORDER BY measurement_time')){const k=p.node_num+':'+p.stage_ft;if(!points.has(k))points.set(k,{node_num:p.node_num,curve_version:cotton.curve_version,stage_ft:p.stage_ft,observed_discharge_cfs:p.observed_discharge_cfs,final_discharge_cfs:p.observed_discharge_cfs,point_type:p.measurement_quality,included:true,notes:p.notes,measurement_date:p.measurement_time.slice(0,10)});}
+ for(const p of await all(db,'SELECT * FROM archived_rating_points')){const c=curves.find(c=>c.node_num===p.node_num);if(c&&Number(c.curve_version)===p.curve_version)points.set(p.node_num+':'+p.stage_ft,{...p,included:Boolean(p.included)});}
+ return {curves,points:[...points.values()].sort((a,b)=>a.node_num-b.node_num||a.stage_ft-b.stage_ft)};
+}

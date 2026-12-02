@@ -1,7 +1,7 @@
 // Runs only in the dedicated native-writer acceptance database. Sends no emails.
 export const NATIVE_ACCEPTANCE_VERSION='native-writer-v2';
-export async function runNativeAcceptance(env,handle){
- const previous=await env.DB.prepare('SELECT ok FROM native_acceptance_runs WHERE version=?').bind(NATIVE_ACCEPTANCE_VERSION).first();
+export async function runNativeAcceptance(env,handle,version=NATIVE_ACCEPTANCE_VERSION){
+ const previous=await env.DB.prepare('SELECT ok FROM native_acceptance_runs WHERE version=?').bind(version).first();
  if(previous?.ok===1)return {ok:true,already_verified:true};
  const checks=[];
  const check=(condition,name)=>{if(!condition)throw new Error(name);checks.push(name);};
@@ -76,7 +76,7 @@ export async function runNativeAcceptance(env,handle){
  }catch(e){error=e.message;}
  const details={checks,...(error?{error}:{}),external_requests:0,email_delivery:'disabled',production_traffic:'unchanged'};
  await env.DB.prepare('INSERT INTO native_acceptance_runs(version,ok,details,completed_at) VALUES(?,?,?,?) ON CONFLICT(version) DO UPDATE SET ok=excluded.ok,details=excluded.details,completed_at=excluded.completed_at')
-  .bind(NATIVE_ACCEPTANCE_VERSION,Number(ok),JSON.stringify(details),new Date().toISOString()).run();
+  .bind(version,Number(ok),JSON.stringify(details),new Date().toISOString()).run();
  if(!ok)throw new Error('Native acceptance failed: '+error);
  return {ok,checks:checks.length};
 }

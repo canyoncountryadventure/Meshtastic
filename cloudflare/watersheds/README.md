@@ -1,112 +1,96 @@
 # Cloudflare watershed migration
 
-This is the isolated Cloudflare shadow replica for the existing Meshtastic watershed system. Vercel and Neon remain the production primary. This release does not update or reboot a radio, replace a dashboard, change a rating curve, send replica-generated emails, or retire a service.
+## Current status — December 1, 2026, Mountain Time
 
-## Deployed resources
+The native application is deployed as a **read-only migration preview** at <https://cces-watersheds.raspy-lake-a7f4.workers.dev/>. It renders copied production observations from D1, including Pack Creek pH, MX2001 stage/temperature, rating tables, history and mesh routes. A visible preview banner explains that live uploads and alerts still use the existing service. The existing Vercel/Neon primary remains available. No field radio has been flashed by this change.
+
+The user upgraded to Workers Paid and set a $5 total monthly budget. No R2 or extra subscription was activated. The connected API cannot read/change account billing controls, and a universal $5 invoice cap has not been installed. Keep migration and traffic within the existing paid plan's included allowances; an account-wide invoice guarantee cannot be inferred from this deployment.
+
+## Resources
 
 | Resource | Identity |
 | --- | --- |
-| Worker | `cces-watershed-ingest` |
-| Health | <https://cces-watershed-ingest.raspy-lake-a7f4.workers.dev/health> |
-| Public D1 comparison API | <https://cces-watershed-ingest.raspy-lake-a7f4.workers.dev/api/watershed-readings?hours=24> |
-| Dedicated D1 database | `cces-watersheds` / `63994aa2-c701-433c-8321-d2ea62564a04` |
-| Source Neon project | `MeshtasticDB` / `bold-darkness-87270381` |
-| Source branch / database | `main` / `moab_watersheds` |
-| Existing ingest | <https://meshtastic-ecru.vercel.app/api/ingest> |
-| Existing dashboard | <https://seutahwatersheds.vercel.app/> |
-| Source baseline commit | `15a7d4ac813f1a777f0cd0084df11165dcccb88a` |
-| Independent writer test Worker | `cces-watershed-native-staging` |
-| Writer test health | <https://cces-watershed-native-staging.raspy-lake-a7f4.workers.dev/health> |
-| Isolated writer test D1 | `cces-watersheds-native-test` / `7f48067f-accd-4d7e-8b6c-3e165d453862` |
+| Native application / preview | `cces-watersheds` |
+| Preview health | <https://cces-watersheds.raspy-lake-a7f4.workers.dev/health> |
+| Production-history replica D1 | `cces-watersheds` / `63994aa2-c701-433c-8321-d2ea62564a04` |
+| Emergency telemetry KV | `cces-watershed-telemetry-backup` / `942a9e6dd6144b82bbb30fbbea27784c` |
+| Paused replica/bridge Worker | `cces-watershed-ingest` |
+| Independent test writer | `cces-watershed-native-staging` |
+| Full application test Worker | `cces-watershed-app-staging` |
+| Synthetic acceptance D1 | `cces-watersheds-native-test` / `7f48067f-accd-4d7e-8b6c-3e165d453862` |
+| Source Neon project / database | `bold-darkness-87270381` / `moab_watersheds` |
+| Existing production ingest | <https://meshtastic-ecru.vercel.app/api/ingest> |
+| Existing production dashboard | <https://seutahwatersheds.vercel.app/> |
+| Firmware candidate | [Heltec Gateway V18](https://github.com/canyoncountryadventure/firmware/tree/Heltec-Gateway-v18) |
 
-The earlier `cces-watershed-ingest-staging` and `cces-moab-staging` resources are retained. Existing `cces-monitor`, `cces-monitor-ingest`, `cces-mesh-remote`, firmware KV storage, and the alert scheduler are separate resources. The existing Cloudflare alert scheduler was verified live with HTTP 200, two consecutive successful runs and no current error during this migration. Its existing production alert flow remains active.
+Existing monitor, mesh remote, sensor 1/2 ingest, firmware KV and scheduler resources are separate and retained. The firmware candidate changes the primary upload URL and preserves the existing sensor 1/2 Cloudflare route, automatic-DM behavior, remote control, watchdog, TLS and signed OTA loader. Its dated BIN/ZIP download links are published only after build and compatibility checks pass. Publication is not authorization to skip writer and email gates.
 
-## What the replica preserves
+## Data preservation and verification
 
-`schema.sql` and `catalog.json` describe all 20 base tables in the source watershed database. `telemetry_readings` is a view over `creek_observations`, not a second telemetry copy. Primary keys, supported unique indexes, JSON contents, packet IDs, original source IDs, station assignments, temperature zero values, boolean fields, and UTC timestamp microseconds survive import. Historical observations with 1970 sensor dates remain in the archive. SQL constraints are translated to SQLite; the PostgreSQL GIN index is omitted. This schema is a replica schema, not a claim of compatibility with every PostgreSQL application query.
+The baseline covered all 20 watershed base tables: 36,629 distinct source rows. `schema.sql` and `catalog.json` preserve primary/source keys, packet IDs, JSON, zero values, routing, raw observations, station configuration, rating curves, calibration measurements, water quality, QA/QC, controls, alert rules/deliveries, deleted-observation tombstones and public email verification state. `telemetry_readings` is a view over the observations.
 
-The transfer includes telemetry, current station rating curves, calibration measurements, manual discharge records, water quality, QA/QC, control state, the deletion archive, alert rules/deliveries and email verification records. Sensitive records are reachable only through the migration authentication key. The public comparison endpoint uses the repository's stricter public-station policy, including private Moab, and never returns raw packets or subscriber data. It returns 503 until baseline verification completes. Owner/private station APIs and the full dashboard have not been cut over.
+The independent ZIP backup was saved before cutover work. Its baseline manifest compares all destination rows to the original snapshots by normalized SHA-256. The latest reconciliation additionally verified all **18 configuration tables / 481 rows** by full content hash and copied the recent observation backlog with original source IDs. Three actual Mill Creek calibration rows from the legacy rating catalog are retained separately in `archived_rating_points` and exposed in the rating catalog and measurement table. No curve was refitted.
 
-The source Neon project also contains other databases, including the legacy archive and CatMate. Those are not retired by this watershed replica.
+Use PostgreSQL `row_to_json(t)` when capturing records through a connector that converts timestamp columns to JavaScript dates. Direct typed-column serialization can lose microsecond precision. Never use a rounded export as final verification evidence. Final reconciliation still must run after coordinating writers; these snapshots do not freeze an active source.
 
-## Build and verify
+The legacy `neondb` archive and CatMate database remain on Neon. Their retirement is outside the verified watershed replica. No claim of complete account-wide migration or deletion readiness is made.
+
+## Native application
+
+`app.js` serves the current watershed dashboard, owner administration, public subscriptions, QA/QC, pH, water quality, CSV-compatible observations, rating catalogs, visitor counting and the legacy mesh page from bundled assets. `build-app.mjs` emits 20 modules and 20 selected assets; no R2 bucket is required. The Cloudflare build moves Moab into the owner-only station list and removes Vercel Insights. Backend filtering independently enforces every private station.
+
+Owner access uses the existing owner password with HMAC-signed secure cookies, origin checks and rate limits. Public email access uses one-time verification links, subscriber cookies and per-owner rule checks. API keys and passwords belong in secret bindings, never source or plain variables.
+
+The D1 writer shares the existing packet validator and preserves production-compatible packet hashes, MX2501 identity, pH MAC validation, raw payloads and source labels. A whole valid batch commits atomically with a durable alert queue. Deleted packet identities are not resurrected. A monotonic sequence prevents source-ID reuse after deletion.
+
+Emergency storage acknowledges a packet only after its KV write succeeds. Replay keeps the same packet identity and removes backup objects only after confirmed D1 storage or a matching deletion tombstone. KV is an outage spool, not the independent historical backup.
+
+Alert evaluation preserves strict threshold crossings, hysteresis, offline resets, stale-reading rejection, subscriber ownership and separate MX2501 handling. Durable SQL triggers commit evaluations and outbox entries together. Dispatch claims each delivery, retains the existing Resend idempotency prefix, bounds retries and cancels ineligible pending deliveries. Mock provider tests are not proof that production email delivery works.
+
+## Build and checks
 
 ```sh
 node cloudflare/watersheds/build.mjs
-node --test cloudflare/watersheds/worker.test.mjs cloudflare/watersheds/native.test.mjs tests/emergency-telemetry-backup.test.mjs
-(cd cloudflare/watersheds && python3 transfer_test.py)
+node cloudflare/watersheds/build-app.mjs
+node --test cloudflare/watersheds/worker.test.mjs cloudflare/watersheds/native.test.mjs cloudflare/watersheds/app.test.mjs tests/emergency-telemetry-backup.test.mjs
+python3 cloudflare/watersheds/transfer_test.py
 ```
 
-No bundler or extra package is required. Use Node 24 or another Node version supporting `node:sqlite` for tests. The build produces `dist/worker.mjs` (replica/bridge) and `dist/native.mjs` (independent staging writer); `dist/` is generated and ignored. The combined command runs 22 JavaScript tests, and the Python command runs three transfer-verifier tests. They cover identity-preserving replay, exact JSON and zero values, invalid input, authentication, private station filtering, pH, calibrated discharge, transactional batch rollback, ID allocation, streaming request bounds, unchanged-row write suppression, pause behavior and production-compatible packet hashes. Live checks additionally exercise deployed Workers and D1.
+Node must support `node:sqlite`. The checks passed: **33 JavaScript tests and 3 Python tests**. Coverage includes real SQLite transactions, 64-packet atomic batches, stable replay, invalid input, request bounds, monotonic IDs, zero/raw/radio values, outage backup/replay, privacy, owner cookies/CSRF, subscriber ownership/token replay, QA comparisons/audit/raw preservation, threshold/hysteresis/stale/offline behavior and provider retry/idempotency.
 
-## Independent D1 writer: isolated acceptance stage
+The deployed independent writer and full application both passed their 19-check acceptance suite on the isolated synthetic D1. Receipts are in `native_acceptance_runs` (`native-writer-v2`, `app-writer-v3`). Only inspect a successful receipt as acceptance evidence; a health response alone is insufficient. Earlier Free-plan quota failures are historical, preceding the user's upgrade.
 
-`native.js` implements `/api/ingest` directly against D1. Its bundle has no Vercel or Neon networking code, connection string, provider configuration or email sender. It uses the same `lib/ingest-packet.js` validation and normalization as the existing Vercel handler; those functions were extracted without changing their production logic. `http.js` provides shared constant-time key checks and streaming body limits.
+Some pre-existing repository tests fail on baseline asset versions, old privacy expectations and divergent historical implementations. Passing migration tests do not mean every baseline repository test passes.
 
-The separate test database contains copied station metadata and **synthetic test observations**, not production history. Its ingest key is a separate staging-only secret; it is not the Heltec's production key. The endpoint rejects writes unless `NATIVE_STAGING_ONLY=true`. It deliberately has no public readings, owner interface, or migration import/export routes. Its health response explicitly says `production_ready: false`.
+## Deployment controls
 
-Packet storage validates the entire batch first, then commits its observations and durable alert work in one D1 transaction. A materialized ID starting point supports all 64 packets in one atomic batch with two statements. Encoding the normalized rows in one JSON parameter stays within D1's per-query binding limit. A durable sequence stays above imported source IDs and prevents reuse after deleting the newest row. Packet IDs match production, including `mx2501:<node>:<packet>` for pH. Archived packet identities are skipped on replay. MX2501 temperature is retained but does not enter the existing MX2001 temperature-alert queue. Storage failure returns 503, so the gateway must retry the same packet; failed storage is never acknowledged as successful.
+For the preview, keep:
 
-The existing `?control=cc01` GET, applied-state report and sensor-event request formats are implemented against the test D1, with header authentication and event deduplication. These are isolated acceptance checks, not delivered changes to a field node. Automatic-DM scheduling, mesh remote control, OTA, and existing firmware KV storage remain on their current services.
-
-Deploy `dist/native.mjs` to **only** `cces-watershed-native-staging`, using `native.mjs` as its module entry point, compatibility date `2026-12-01`, D1 binding `DB` to the isolated test UUID above, `NATIVE_STAGING_ONLY=true`, and a dedicated secret `INGEST_KEY`. Initialize this empty test database with `schema.sql`, `native-schema.sql`, copied station rows, and a singleton `cc01_gateway_control` row. Never bind this acceptance Worker to the replica or a production database.
-
-`native-acceptance.js` exercises the deployed runtime and actual D1 transactions when `RUN_NATIVE_ACCEPTANCE=true`. In that explicit validation mode only, a health request starts the one-time suite in `waitUntil`; its scheduled handler can also run it. It resets observations **in the dedicated test database only**, then tests authentication, invalid mixed batches, imported ID ranges, raw/zero/radio preservation, replay, 64-packet batches, oversize rejection, independent pH identity, logger MAC rejection, retired stations, control reports/events, real transactional rollback, deleted-packet suppression, ID non-reuse, concurrent retries and durable alert work. It makes zero outbound HTTP requests. The local suite also checks that this acceptance run fits within 50 D1 statements.
-
-Receipts are stored in `native_acceptance_runs` as a version, success flag, check names and completion time. A successful version is skipped on subsequent invocations. Remove its temporary cron and set `RUN_NATIVE_ACCEPTANCE=false` after inspecting a successful receipt. A health response alone is not proof of acceptance completion.
-
-**Production cutover remains gated.** The durable alert queue is ready for an evaluator, but evaluation/delivery, owner authentication, dashboard/admin API parity and emergency backup/recovery still need implementation and verification. Do not point a Heltec at this staging URL, install its triggers in the continuously synchronized replica, or treat a passing acceptance run as a completed production migration. Coordinate and stop replica synchronization before installing any final production writer; synchronization must never use the native writer's high-water IDs as a Neon replication cursor.
-
-### Current acceptance blocker: daily free write allowance
-
-On December 1, 2026 at 9:41 p.m. MST, the deployed suite passed unauthorized-request and invalid-batch checks, then D1 rejected the next write because the account's Free-plan daily row-write allowance was exhausted. `native_acceptance_runs` records `native-writer-v2` with `ok=0` and the quota error. This is **not** a successful live packet acceptance run. D1's daily allowance is shared across account databases; index maintenance also counts as row writes. Its next daily reset is December 2 at 5 p.m. MST (December 3 at 00:00 UTC). No paid plan, R2 subscription or billing checkout was enabled.
-
-The temporary native test cron is removed and `RUN_NATIVE_ACCEPTANCE=false`. The replica cron is paused and `SYNC_PAUSED=true` disables sync attempts from the bridge as well. The last successful replica synchronization completed at `2026-12-02T04:40:18.356Z`. Production telemetry ingestion remains on Vercel/Neon. Cloudflare D1 writes in other account applications are subject to the same exhausted daily allowance until reset; the API's SQL editor is not evidence that a Worker's free allowance is available.
-
-The replica upsert now uses a null-safe `IS NOT` predicate to skip unchanged rows instead of rewriting every configuration and recent observation on each poll. Local tests prove unchanged replays cause zero row updates and actual corrections still apply. After the reset, enable the native acceptance flag, call its health URL once, inspect a successful D1 receipt, then disable the flag again. Verify the updated replica on D1 before clearing `SYNC_PAUSED` and restoring the five-minute cron. Reconcile the paused backlog before any cutover, and stop if account writes again approach the free allowance. Existing independent backups and final cutover gates remain required.
-
-Some unrelated tests already fail on the unchanged baseline: old private-node expectations, old asset-version assertions, old routing expectations, and equality of the two previously divergent watershed implementations. The migration does not change those production files. Do not interpret the passing migration suite as a clean full-repository test run.
-
-## Deploy
-
-Deploy `dist/worker.mjs` as a module Worker through the connected Cloudflare API. Use compatibility date `2026-12-01`, D1 binding `DB` pointing to the dedicated UUID above, and observability with logs and traces enabled. Enable the Worker's `workers.dev` route; preview routes remain disabled. Do not upload credentials as plain variables or put them in this repository.
-
-Required secret bindings:
-
-| Secret | Purpose |
-| --- | --- |
-| `MIGRATION_KEY` | Separate random key for import, export, verification and synchronization |
-| `NEON_SOURCE_DSN` | Temporary source connection used only for SELECT queries in replication |
-| `INGEST_KEY` | Existing gateway key, for compatibility with the transitional ingest bridge |
-
-The bridge forwards only to the fixed existing ingest URL, rejects redirects, preserves upstream storage/backup/alert results, and never acknowledges a measurement just because a replica write succeeded. It remains dependent on Vercel. It is not the final independent D1 writer. The Heltec continues using its existing URL.
-
-## Copy and content verification
-
-Create a private JSON file outside the repository with `dsn`, `migrationKey`, and `ingestKey`, using the corresponding configured secrets. Then run:
-
-```sh
-python3 -u cloudflare/watersheds/transfer.py /absolute/private/connection.json /absolute/private/watershed-baseline
+```text
+APP_MODE=preview
+INGEST_ENABLED=false
+ALERTS_ENABLED=false
+ADMIN_WRITE_ENABLED=false
+RUN_APP_ACCEPTANCE=false
 ```
 
-The script first saves each source table as a consistent per-table snapshot. It uploads independent bounded batches with stable upserts, reads every destination row back, and compares row counts plus SHA-256 over normalized complete row contents. JSON object order, SQL numeric formatting and timezone spelling normalize; microsecond timestamps and every actual value remain significant. A mismatch stops the transfer. `--resume` reuses privately saved source snapshots and verified manifest checkpoints after an interrupted transfer; it does not silently recapture a different source baseline. The private `manifest.json` records each table's source count, destination count and both hashes. Keep snapshots and manifests out of this public repository. Save a compressed backup independently before retiring either database.
+Bind `DB` to the history replica and `BACKUP` to the dedicated emergency KV. Preserve secret bindings `OWNER_PASSWORD` and `INGEST_KEY`. Configure `APP_ORIGIN` to the actual host. Use compatibility date `2026-12-01`, CPU limit 100 ms and sampled observability. No cron is enabled on the preview.
 
-The baseline is not a single cross-table transaction. Production continues ingesting while the baseline is copied. Final cutover requires a new source/destination reconciliation, including mutable and deleted rows, after writers are coordinated. Content verification of the baseline alone does not prove future replication or final application parity.
+The staging writer must bind only the synthetic test D1 with its separate test ingest key. Keep `NATIVE_STAGING_ONLY=true` and `RUN_NATIVE_ACCEPTANCE=false` after a successful run. The full application acceptance hook additionally requires `APP_MODE=staging`; never enable it against production history. Its test suite resets only the isolated test observations.
 
-## Continuous observation
+Install `native-schema.sql` in the history database **only after final reconciliation and writer coordination**. Its station guard and observation trigger are inappropriate for a running historical importer. `app-schema.sql` is already installed for preview reads and application support.
 
-Only after every baseline table passes verification, `/internal/verified` records the readiness flag. A five-minute Worker cron can then call `synchronize()`: copy new telemetry by source ID, reconcile recent telemetry, refresh current station/control/rating/QA state, and apply the source's explicit deletion tombstones to the replica while retaining their archive. No replica alert engine runs. This sync is bounded to 200 new rows per invocation and 500 rows per configuration table. It is a transition tool, not general change-data capture; large backlogs or older edits outside the reconciliation window require another verified transfer. Alert subscription changes and water-quality edits after the baseline require reconciliation before their cutover.
+## Remaining cutover gates
 
-Migration endpoints use `x-migration-key` and no wildcard CORS. `/internal/status` reports counts and synchronization state. No endpoint accepts arbitrary SQL or unlisted table/column names. Do not publish the migration key. Remove import/export endpoints and the temporary Neon connection after the final cutover and restore checks.
+1. Obtain and validate the actual full Resend key. Supplied values were rejected, including an explicit provider response `API key is invalid`. Existing production email delivery stays on its current service. Vercel's sensitive encryption secret is not exportable; do not bypass that restriction.
+2. Complete final mutable/deleted data and observation reconciliation after coordinating writes. Keep baseline backups, exact timestamps and verified hashes.
+3. Configure `EMAIL_PROVIDER_KEY` / `EMAIL_SENDER`, validate real delivery, and coordinate alert ownership/outbox state so two engines do not send duplicates.
+4. Install native writer triggers/sequence, enable the writer and settings changes, and add a bounded alert/backup cron only when the replacement is ready. Do not re-enable the source replica sync against native high-water IDs.
+5. Finish and inspect V18 build/publication, then apply the verified signed application-only OTA through the existing loader. Confirm new native measurements, alerts, backup recovery, queues, health and sensor 1/2 continuity.
+6. Observe the independent route for at least 72 hours. Retain old Vercel/Neon services and rollback files throughout December. Check remaining legacy/archive/CatMate dependencies separately before any retirement.
 
-## Gates before final retirement
+The shadow sync cron remains removed and `SYNC_PAUSED=true`. Import/export endpoints require `x-migration-key`, accept only catalogued tables and are temporary migration utilities. Remove them and the source connection secret after independent restore/cutover verification.
 
-1. Save independent Neon and D1 backups and verify that they restore.
-2. Finish the independent D1 writer, owner authentication, admin/QA/QC, public subscriptions, alert outbox/delivery, and dashboard APIs with end-to-end comparisons. Preserve current rating curves and private-node behavior explicitly.
-3. Supply the existing `ALERTS_ENCRYPTION_KEY`, or reconfigure the email provider on Cloudflare. Vercel does not export sensitive values. Keep production alerts operational until replacement delivery is verified.
-4. Keep existing firmware in Cloudflare KV and verify current OTA URLs and rollback downloads. R2 activation is not a migration requirement: the owner chose to avoid an additional billing subscription. If firmware hosting later needs to change, evaluate Workers Static Assets for deployment-managed files up to 25 MiB each, and test the actual OTA client's download behavior before switching URLs. Static Assets do not replace writable backup storage; retain independently saved database snapshots and verify restoration as required by gate 1.
-5. Coordinate the writer transition and final reconciliation, then deploy the tested Heltec endpoint update with its current automatic-DM, recovery, station allowlist, OTA and rollback features preserved. Update its README and download links if firmware is changed.
-6. Observe the independent route for at least 72 hours. Keep both Vercel projects available during December. A bridge that still forwards to Vercel does not satisfy this test.
-7. Check every remaining Vercel/Neon dependency, including CatMate. Pause only after zero active dependencies are verified; observe the planned pause window before any user-approved permanent deletion.
+`transfer.py` snapshots, imports and compares a consistent per-table baseline through those endpoints. It requires a private connection file outside git; `--resume` reuses the saved snapshots rather than mixing baselines. Per-table consistency is not a single cross-table transaction.
 
-Rollback during the replica phase is straightforward: disable the new Worker's cron and stop using its comparison/bridge URL. Existing production ingest, databases, dashboards and firmware are still the primary and need no rollback deployment.
+Rollback before native cutover means keeping the current Vercel/Neon primary and stopping use of the preview. Rollback after native cutover requires reconciling Cloudflare-only records and coordinating alert ownership before restoring the old firmware endpoint. Never discard records or erase radio identity to roll back.

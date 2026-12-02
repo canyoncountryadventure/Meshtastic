@@ -62,7 +62,7 @@ export async function storeNativePackets(db,rows){
  ]);
  return results[1].results.map(r=>({...r,metrics:JSON.parse(r.metrics),radio:JSON.parse(r.radio),duplicate:false}));
 }
-async function control(request,env){
+export async function control(request,env){
  if(!['GET','POST'].includes(request.method))return reply({error:'GET or POST required'},405);
  // Match the existing control endpoint: only the explicit ingest header is accepted.
  if(!await authorized(request,env.INGEST_KEY,'x-ingest-key'))return reply({error:'Unauthorized'},401);
