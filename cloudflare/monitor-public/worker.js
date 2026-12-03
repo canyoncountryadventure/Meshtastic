@@ -1,8 +1,8 @@
 const ADMIN='https://monitor.canyoncountryecological.com/';
 const UPSTREAM='https://cces-watersheds.raspy-lake-a7f4.workers.dev';
 const PREFIX='/watershed-app';
-const PUBLIC_IDS=new Set([1949224949,1695962694,1683604927,2004386937,2425602407,1222051909,1577197109]);
-const PRIVATE_IDS=[2740603892,647393146,2650172798,4241345683,1252758033,3044869407,3943979587];
+const PUBLIC_IDS=new Set([1949224949,1695962694,1683604927,2004386937,2425602407,1222051909,1577197109,2740603892]);
+const PRIVATE_IDS=[647393146,2650172798,4241345683,1252758033,3044869407,3943979587];
 const API=new Set(['/api/watershed-readings','/api/readings','/api/water-quality','/api/pack-creek-ph','/api/rating-curves']);
 const ASSETS=new Set(['/watershed.css','/watershed-sensors-20261130-mx2001-flow-v6.js','/water-quality.js']);
 const SHELL=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Southeastern Utah Watersheds</title><style>
@@ -12,7 +12,7 @@ const o=document.getElementById('overview'),w=document.getElementById('watershed
 </script></body></html>`;
 const security={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'};
 const fail=(error,status)=>Response.json({ok:false,error},{status,headers:security});
-function publicRows(data){if(!data||typeof data!=='object')return data;for(const k of ['stations','readings','latest','recent','rating_measurements','rating_curves','rating_curve_points','curves','points','sensor_events'])if(Array.isArray(data[k]))data[k]=data[k].filter(x=>PUBLIC_IDS.has(Number(x.node_num)));return data;}
+function publicRows(data){if(!data||typeof data!=='object')return data;for(const k of ['stations','readings','latest','recent','rating_measurements','rating_curves','rating_curve_points','curves','points','sensor_events'])if(Array.isArray(data[k]))data[k]=data[k].filter(x=>PUBLIC_IDS.has(Number(x.node_num))&&(Number(x.node_num)!==2740603892||k==='stations'||(['readings','latest','recent'].includes(k)&&x.telemetry_type==='air_quality'&&x.metrics?.source==='heltec_wired')));return data;}
 export default {async fetch(request,env){
  const url=new URL(request.url),path=url.pathname,method=request.method;
  if(!['GET','HEAD'].includes(method))return fail('Public access is read only',405);
