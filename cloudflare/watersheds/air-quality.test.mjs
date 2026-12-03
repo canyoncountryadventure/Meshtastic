@@ -22,7 +22,7 @@ test('Moab current readings use wired source, charts separate HOBO history, and 
  const file=readFileSync(new URL('../../watersheds/watershed-sensors-20261130-mx2001-flow-v6.js',import.meta.url),'utf8');
  const nodes=new Map(),element=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,textContent:''});return nodes.get(id);};
  const context=vm.createContext({document:{getElementById:element},Date,Number,String});
- vm.runInContext(file.slice(0,file.indexOf("$('refresh').addEventListener"))+"globalThis.api={state,metrics,series,recentColumns,latestAir,renderAirQuality,temp,sensorLabel,transmissionLabel};})();",context);
+ vm.runInContext(file.slice(0,file.indexOf("$('refresh').addEventListener"))+"globalThis.api={state,metrics,series,recentColumns,latestAir,renderAirQuality,pmScreening,temp,sensorLabel,transmissionLabel};})();",context);
  const a=context.api,stamp=new Date().toISOString();
  const aq={node_num:2740603892,telemetry_type:'air_quality',observed_at:stamp,temperature_c:0,metrics:packet.payload};
  const hobo={...aq,telemetry_type:'environment',temperature_c:30,metrics:{source:'heltec_ble'}};
@@ -34,6 +34,12 @@ test('Moab current readings use wired source, charts separate HOBO history, and 
  a.state.metric='pm25';assert.equal(a.series()[0].points[0].y,18);
  a.renderAirQuality();assert.equal(element('pm1Value').textContent,'0');assert.equal(element('humidityValue').textContent,'0.0');
  assert.equal(element('pm10Card').hidden,false);
+ assert.match(element('pm1Indicator').textContent,/Low · PM1 proxy/);
+ assert.equal(element('pm25Indicator').className,'pm-indicator pm-level-1');
+ assert.equal(element('pm10Indicator').className,'pm-indicator pm-level-0');
+ for(const [key,values] of [['pm25',[0,9.1,35.5,55.5,125.5,225.5]],['pm10',[0,55,155,255,355,425]],['pm1',[0,9.1,35.5,55.5,125.5,225.5]]]) values.forEach((n,i)=>assert.equal(a.pmScreening(key,n,stamp).level,i));
+ assert.equal(a.pmScreening('pm25',null,stamp).level,-1);
+ assert.equal(a.pmScreening('pm25',9,new Date(Date.now()-3*3600000).toISOString()).label,'Stale reading');
  assert.match(a.sensorLabel(hobo),/historical/);assert.equal(a.transmissionLabel(aq),'WIRED');
  assert.equal(a.recentColumns().find(c=>c.label==='PM1 · µg/m³').cell(aq),'0');
  a.state.node=1949224949;a.renderAirQuality();assert.equal(element('pm10Card').hidden,true);
