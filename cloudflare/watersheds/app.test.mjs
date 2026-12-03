@@ -51,12 +51,12 @@ test('owner login preserves credentials, signs a secure session and rejects CSRF
  assert.equal((await call(env,'/api/private-stations',undefined,{Cookie:headers.Cookie.slice(0,-1)+'x'})).data.authenticated,false);
  assert.equal((await call(env,'/api/system-admin-auth')).status,401);
 });
-test('every private node, including Moab, is withheld from public readings and rating catalogs',async()=>{
+test('Moab publishes wired air readings only; other private telemetry stays withheld',async()=>{
  const {env,sqlite}=database();
  await send(env,packet(1));await send(env,packet(2,'device',{battery_percent:99},2740603892));
  const data=(await call(env,'/api/watershed-readings?hours=24')).data;
- assert.equal(data.readings.some(r=>r.node_num===2740603892),false);assert.equal(data.stations.some(r=>r.node_num===2740603892),false);
- assert.equal((await call(env,'/api/watershed-readings?node=2740603892')).status,403);
+ assert.equal(data.readings.some(r=>r.node_num===2740603892),false);assert.equal(data.stations.some(r=>r.node_num===2740603892),true);
+ const moab=await call(env,'/api/watershed-readings?node=2740603892');assert.equal(moab.status,200);assert.equal(moab.data.readings.length,0);
  const privateData=await call(env,'/api/watershed-readings?node=2740603892',undefined,{Cookie:await signedOwner(env)});
  assert.equal(privateData.status,200);assert.equal(privateData.data.readings[0].metrics.battery_percent,99);
  const catalog=await call(env,'/api/rating-curves');assert.equal(catalog.status,200);
