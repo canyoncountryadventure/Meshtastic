@@ -1,8 +1,8 @@
 # Native Cloudflare watershed monitoring
 
-## Production status — December 2, 2026
+## Production status — December 3, 2026
 
-Production ingestion, monitoring, owner administration, public subscriptions, alerts and emergency replay run on Cloudflare. The Heltec installed `heltec-v18-r1-20261201` through the existing signed OTA loader and confirmed its boot on December 1 at 11:35 PM MST. Config revision 37 disabled further installation. No manual USB flash is needed for this migration.
+Production ingestion, monitoring, owner administration, public subscriptions, alerts and emergency replay run on Cloudflare. The current Moab application is **Heltec V20 R1**, manually flashed over local Wi-Fi on December 2 after the verified V18 endpoint migration and V19 elapsed-time rescue scheduler. The operator received `AQ V20` replies and native storage now contains real `heltec_wired` air-quality observations. No additional flash was performed by the December 3 maintenance.
 
 The [branded watershed workspace](https://watersheds.canyoncountryecological.com/) opens the original watershed dashboard directly, with its station dropdown, independent instrument readings, graphs, time ranges, historical measurements, calibration tables, CSV export and mesh routes. The current values share one station card with internal metric sections; every value, timestamp, trend, warning and source note remains available. Metrics use up to three columns on desktop and two on phones; the graph and subsequent sections are unchanged. It preserves station/range selection across tab visits and does not render the unrelated unassigned DYP sensor panel. Its overview and pH chart now read D1. The former Neon overview connection and external dashboard shortcut were removed. See [portal source and deployment](../monitor/README.md).
 
@@ -20,9 +20,9 @@ The [native application](https://cces-watersheds.raspy-lake-a7f4.workers.dev/) a
 | Monitor D1 | `850bb203-caac-4695-bcc9-7ac10f97ad49` |
 | Isolated acceptance D1 | `7f48067f-accd-4d7e-8b6c-3e165d453862` |
 | Retained legacy source | Neon `bold-darkness-87270381` / `moab_watersheds` |
-| Installed gateway | [Heltec V18](https://github.com/canyoncountryadventure/firmware/tree/Heltec-Gateway-v18) |
+| Installed gateway application | [Heltec V20 R1](https://github.com/canyoncountryadventure/firmware/tree/Heltec-Gateway-v20) |
 
-Sensors 1 and 2 retain their independent Cloudflare route. `mesh-remote.js` retains the deployed gateway Worker, including its native D1 pH route. Device identity, PKI, channels, Wi-Fi, calibration, allowlist, polling, watchdog and recovery settings are preserved. The firmware's `HELTEC-GATEWAY-V14` string identifies its retained protocol; the applied OTA label identifies V18.
+Sensors 1 and 2 retain their independent Cloudflare route. `mesh-remote.js` retains the deployed gateway Worker, including its native D1 pH route. Device identity, PKI, channels, Wi-Fi, calibration, allowlist, polling, watchdog and recovery settings are preserved. The firmware's `HELTEC-GATEWAY-V14` string identifies its retained protocol. After a manual Wi-Fi update, the cloud applied-OTA label can retain the previous signed deployment; use the verified application artifact, `AQ V20` reply and received wired packets to identify this V20 installation.
 
 ## Preserved data and alerts
 
@@ -73,9 +73,9 @@ The separate [restricted hourly Neon export](../paul-share/README.md) is active 
 
 Moab now displays the Heltec V20 wired AHT20 air temperature in °F, relative humidity in %, and PMS5003 atmospheric PM1, PM2.5 and PM10 in µg/m³. Each value has its observation time; charts, recent measurements and CSV exports include the new fields. The current temperature never falls back to the retired HOBO. Historical HOBO temperature remains labeled separately and chart lines never join the two sensors. Moab's wired air observations are now public; other Moab telemetry remains private.
 
-The existing firmware emits `type: air_quality`, `source: heltec_wired`, `temperature_c`, `relative_humidity`, and `pm1_ug_m3` / `pm25_ug_m3` / `pm10_ug_m3`. Native ingest validates complete PMS or AHT groups independently, preserving genuine zeros and partially available instruments. Celsius is retained in storage and converted only for display/export. No firmware change is needed. Send `AQ AUTO 5` to Heltec Hub to save a five-minute upload interval; `AQ AUTO OFF` stops uploads. `AQ READ` only returns a DM reading and does not itself store an observation.
+The existing firmware emits `type: air_quality`, `source: heltec_wired`, `temperature_c`, `relative_humidity`, and `pm1_ug_m3` / `pm25_ug_m3` / `pm10_ug_m3`. Native ingest validates complete PMS or AHT groups independently, preserving genuine zeros and partially available instruments. Celsius is retained in storage and converted only for display/export. No firmware change is needed. Send `AQ AUTO 60` to Heltec Hub to save the operator's requested hourly upload interval; `AQ AUTO OFF` stops uploads. `AQ READ` only returns a DM reading and does not itself store an observation.
 
-Verification: 29 native application, ingest, Moab frontend and authenticated dashboard tests passed, including source isolation, zero preservation, duplicate retries and public privacy. Run `node --test cloudflare/watersheds/air-quality.test.mjs cloudflare/watersheds/native.test.mjs cloudflare/watersheds/app.test.mjs cloudflare/monitor/watershed-dashboard.test.mjs`. Production service health and scheduled alert processing were healthy after deployment. Initial wired measurements remain pending until automatic AQ uploads are enabled on the Heltec.
+Verification: 29 native application, ingest, Moab frontend and authenticated dashboard tests passed, including source isolation, zero preservation, duplicate retries and public privacy. Run `node --test cloudflare/watersheds/air-quality.test.mjs cloudflare/watersheds/native.test.mjs cloudflare/watersheds/app.test.mjs cloudflare/monitor/watershed-dashboard.test.mjs`. Production service health and scheduled alert processing were healthy after deployment. Real automatic wired uploads are now verified in D1. The December 3 audit inspected a 9:17 AM MST observation containing 14.05 °C (57.29 °F), RH 60.54% and PM1/PM2.5/PM10 of 0/0/0 µg/m³.
 
 ### Moab particulate screening indicators
 
@@ -84,3 +84,11 @@ The private Moab station now shows green/yellow/orange/red/purple/maroon PM2.5 a
 ## Moab public air monitoring — December 2, 2026
 
 The public dashboard now includes Moab under Water and Environmental Sensors. Native public reads expose only wired AHT20 temperature and humidity and PMS5003 PM1, PM2.5 and PM10 concentrations, including timestamps and the PM screening indicators. The public relay independently filters Moab to `air_quality` with `source: heltec_wired`; other Moab observations, historical HOBO data, radio metadata, particle-count diagnostics and private station data remain restricted. Owner access is unchanged. The shared private station policy remains intact for subscriptions and other applications; public email subscription eligibility is unchanged. No firmware, ingest, alert configuration or sensor interval changes were made.
+
+## Maintenance state — December 3, 2026
+
+The authorized re-audit and maintenance pass disabled the unused `cces-monitor-ingest` five-minute cron and closed workers.dev/preview access for the retired watershed importer and acceptance/staging services. Their code, credentials and storage remain retained for rollback during the migration observation period. Do not reactivate the importer or its sync, or re-enable lift-station scheduling, as part of an ordinary deployment.
+
+`cces-monitor`, `cces-mesh-remote`, `cces-monitor-public` and `se-utah-watersheds` now retain **1% sampled execution logs with query-string redaction**; traces are off for these four services. Preserve those settings on deployment. Sampling is not a complete error census and is not an account-wide cost cap. The authoritative minute scheduler, hourly restricted export, daily state-gauge sync, active service bindings, custom domains and Access policy remain intact.
+
+See [maintenance policy and rollback](../maintenance/README.md) and the [December 3 audit](../platform-audit-2026-12-03.md).
