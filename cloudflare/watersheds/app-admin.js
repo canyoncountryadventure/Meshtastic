@@ -41,7 +41,9 @@ export async function admin(request,env,body={}){
  if(body.action==='save_rule'){
   let rule;try{rule=validateRule(storedRule(body));}catch(e){throw new ApiError(e.message);}
   rule.station_name=KNOWN_STATIONS.get(rule.node_num)||rule.station_name;
-  const recipients=JSON.stringify(normalizeEmails(body.recipients||[]));
+  let emails=normalizeEmails(body.recipients||[]);
+  if(body.id){const existing=await first(db,'SELECT owner_email FROM alert_rules WHERE id=?',Number(body.id));if(existing?.owner_email){if(![1949224949,1695962694,1683604927,2004386937,2425602407,1222051909,1577197109].includes(rule.node_num))throw new ApiError('Public subscriptions must use a public station',403);if(emails.length!==1||emails[0]!==existing.owner_email)throw new ApiError('Public subscriptions must retain their verified email address');}}
+  const recipients=JSON.stringify(emails);
   if(body.id){
    const row=await first(db,'UPDATE alert_rules SET node_num=?,station_name=?,parameter=?,direction=?,threshold=?,reset_value=?,enabled=?,recipients=?,active=0,last_observed_at=?,updated_at=?,revision=revision+1 WHERE id=? RETURNING id',rule.node_num,rule.station_name,rule.parameter,rule.direction,rule.threshold,rule.reset_value,Number(rule.enabled),recipients,now(),now(),Number(body.id));
    if(!row)throw new ApiError('Rule not found',404);
