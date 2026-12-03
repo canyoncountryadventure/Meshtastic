@@ -1,6 +1,8 @@
 # SE Utah Watersheds public address
 
-The neutral public entry point is **https://se-utah-watersheds.raspy-lake-a7f4.workers.dev/**. It opens the watershed dashboard directly and omits private sign-in links and business branding from the rendered HTML. Existing public and private addresses remain intact.
+Public entry point: **https://seutwatersheds.pro/** and **https://www.seutwatersheds.pro/**. Both custom hostnames are attached to the `se-utah-watersheds` Worker. As of setup on December 2, 2026 (Mountain Time), Cloudflare activation and certificate issuance are pending the nameserver change reported saved in Hostinger. A public lookup still returned the former nameservers and parking page; do not report the custom domain live until activation, HTTPS, and dashboard data are verified.
+
+The immediate alternate address is **https://se-utah-watersheds.raspy-lake-a7f4.workers.dev/**. Browser verification confirmed that it opens the public watershed dashboard directly, loads Pack Creek measurements and historical data, and omits private sign-in links and business branding. Existing public and private addresses remain intact.
 
 `worker.js` deploys as `se-utah-watersheds`, compatibility date `2026-11-24`, with exactly one service binding:
 
@@ -8,8 +10,20 @@ The neutral public entry point is **https://se-utah-watersheds.raspy-lake-a7f4.w
 | --- | --- | --- |
 | `PUBLIC_PORTAL` | service | `cces-monitor-public` |
 
-The existing public gateway remains responsible for station filtering, its read-only API allowlist, and removing visitor credentials. This entry point also rejects writes, does not forward visitor cookies or authorization, rejects redirects, and does not offer private sign-in routes. It has no database, secret, ingestion or private-dashboard bindings.
+The existing public gateway remains responsible for station filtering, its read-only API allowlist, and removing visitor credentials. This entry point additionally rejects writes, strips visitor cookies and authorization, rejects redirects, and does not offer private sign-in routes. It has no database, secret, ingestion or private-dashboard bindings. Syntax validation passed. Host shell HTTP checks were blocked by its network route and do not count as application endpoint verification.
 
-`seutwatersheds.pro` currently resolves to a Hostinger parking page and is not an active zone in the connected Cloudflare account. The custom domain is **not connected**. Completing that address requires access to its authoritative DNS configuration while preserving its email records. Do not replace all DNS records or change mail routing to connect the website.
+## Domain configuration
 
-After domain configuration becomes available, attach the custom hostname to this Worker and verify its TLS certificate, the dashboard and data endpoints, read-only behavior, and denial of private station requests. The existing private dashboard must retain its current authentication and addresses.
+Cloudflare zone: `310a086eb1ea34f3f4e0b4a3734ac7eb` (Free). Assigned nameservers: `elma.ns.cloudflare.com` and `garret.ns.cloudflare.com`. The former nameservers were `aurora.dns-parking.com` and `nebula.dns-parking.com`.
+
+The three email records shown in Hostinger were copied and verified in Cloudflare. The full DKIM public key was retrieved from public DNS to avoid screenshot transcription errors. Both email CNAMEs remain DNS-only.
+
+| Type | Name | Destination / purpose |
+| --- | --- | --- |
+| TXT | `resend._domainkey.alerts` | Existing DKIM public key, unchanged |
+| CNAME | `rsend.alerts` | `rsend.forge.rmta.net` |
+| CNAME | `send.alerts` | `send.forge.rmta.net` |
+
+The pending zone's scanned parking A record and www CNAME were replaced by Cloudflare-managed Worker hostname records. The original Hostinger DNS records were not modified. Preserve the email records and keep the private dashboard's authentication and addresses unchanged.
+
+After propagation, verify zone activation, valid TLS, dashboard data, private-station denial and rejection of writes at both custom addresses. No extra email has been sent during this setup.
