@@ -33,3 +33,12 @@ test('legacy-link normalization preserves administrator-only watershed access',(
  assert.equal(p.element('#watersheds-view').hidden,true);assert.equal(p.element('#mesh-view').hidden,true);
  assert.equal(p.calls.watersheds,0);assert.equal(p.calls.legacy,0);
 });
+
+test('notification management is located only in the owner Administrative workspace',()=>{
+ const watershed=source.slice(source.indexOf('<section id="watersheds-view"'),source.indexOf('<section id="admin-view"'));
+ const admin=source.slice(source.indexOf('<section id="admin-view"'),source.indexOf('<section id="setup-view"'));
+ assert.doesNotMatch(watershed,/watershed-app\/notifications/);
+ assert.match(watershed,/id="watersheds-refresh"/);
+ assert.match(admin,/id="admin-notifications" href="\/watershed-app\/notifications"/);
+ const client=page('client');client.open('admin');assert.equal(client.element('#admin-view').hidden,true);
+});
