@@ -15,3 +15,11 @@ The private dashboard uses `monitor.canyoncountryecological.com`; its watershed 
 Legacy workers.dev browser GET/HEAD page requests redirect to the branded monitor address with their path and query intact. API requests and non-GET actions are not redirected. Internal service origins and firmware download endpoints remain unchanged. The public proxy's sign-in destination also uses the branded monitor address.
 
 Browser checks confirmed all four branded private addresses reach the existing Access sign-in page for their own hostname. Public readings still load through the separate public Worker. All 12 monitor regression checks pass, along with direct redirect/path/query/API assertions. Authenticated browser sessions were not available for a post-login visual check.
+
+## Manual firmware installation tracking — December 2, 2026
+
+The Moab gateway was locally updated over Wi-Fi from VS Code to [Heltec V20 R1](https://github.com/canyoncountryadventure/firmware/tree/Heltec-Gateway-v20). The exact application image and SHA-256 are documented in that release README. The operator confirmed the local flash; its AQ V20 responses confirmed basic wired sensor operation. The gateway's retained cloud OTA marker can still be V19 because the local transfer did not perform a signed cloud deployment.
+
+The firmware manager now reports the installed revision from the latest installation evidence, separately displaying the raw last cloud OTA marker. An audited `manual-install` action records the registered release and previous marker without rewriting historical heartbeats or authorizing OTA. A subsequent verified cloud boot or a changed reported marker supersedes the older manual record. The release's installation button and server-side duplicate-install check use the same resolved revision. Manual records are operator-confirmed, not remotely attested firmware hashes. Configuration revision 41 remains OTA-disabled. No device flash, reboot, credential change or telemetry mutation was performed to reconcile the display.
+
+The production monitor Worker was updated using content-only deployment, preserving all ten bindings and its daily schedule. A live D1 readback resolved V20 R1 and the separate V19 OTA marker; the deployed module was checked for the new logic. An authenticated post-login visual check was not available.
