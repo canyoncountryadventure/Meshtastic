@@ -167,11 +167,12 @@ button.workspace-card:hover{border-color:var(--aqua);box-shadow:0 2px 8px #18364
 <div class="overview-heading"><h2>Workspaces</h2><small id="home-checked">Loading…</small></div><div class="workspace-grid" id="home-workspaces"></div><p id="home-message" class="workspace-status" role="status"></p>
 </section>
 <section id="watersheds-view" class="workspace-page watershed-native" hidden>
-<div class="workspace-tools watershed-toolbar"><span>SE Utah Watersheds</span><a href="/watershed-app/notifications" target="_blank" rel="noopener" style="color:inherit;font-weight:700">Notifications &amp; Alerts</a><button type="button" id="watersheds-refresh">Refresh measurements</button></div>
+<div class="workspace-tools watershed-toolbar"><span>SE Utah Watersheds</span><button type="button" id="watersheds-refresh">Refresh measurements</button></div>
 <p id="watershed-status" class="workspace-status" role="status" hidden>Loading watershed stations…</p>
 <iframe id="watershed-frame" title="SE Utah Watersheds · station readings, charts and history" style="display:block;width:100%;height:1100px;border:0"></iframe>
 </section>
 <section id="admin-view" class="workspace-page" hidden><div class="mesh-eyebrow">CCES · OWNER ONLY</div><h1>Administrative</h1><p>System operations and client onboarding. Gateway controls are separate from client workspaces.</p><div class="workspace-grid workspace-section">
+<a class="workspace-card" id="admin-notifications" href="/watershed-app/notifications" target="_blank" rel="noopener" style="text-decoration:none"><small class="workspace-kicker">Watershed administration</small><h3>Notifications &amp; Alerts</h3><p>Manage your station alerts and public subscriber notification rules.</p><span class="workspace-open">Open notifications →</span></a>
 <button type="button" class="workspace-card" data-view="firmware"><small class="workspace-kicker">Gateway operations</small><h3>Firmware</h3><p>Verified releases, OTA approval, heartbeat and audit trail.</p><span class="workspace-open">Open firmware →</span></button>
 <button type="button" class="workspace-card" data-view="dm"><small class="workspace-kicker">Gateway operations</small><h3>Auto DM &amp; scheduled polling</h3><p>Missing-AUTO rescue, four scheduled slots, reboot policy and memory diagnostics.</p><span class="workspace-open">Open DM controls →</span></button>
 <button type="button" class="workspace-card" data-view="setup"><small class="workspace-kicker">Client administration</small><h3>Setup</h3><p>Create client workspaces, stations and contacts; link mesh nodes and manage gateway tokens.</p><span class="workspace-open">Open setup →</span></button>
@@ -568,7 +569,7 @@ function updateHomeLift(){
   grid.append(workspaceCard('Environmental monitoring','SE Utah Watersheds',primary?.public_only?'Public feed only · private summaries temporarily unavailable.':'Stream flow, water temperature, groundwater, water quality and station history.',()=>showView('watersheds'),values))
  }
  for(const c of state.clients){const st=clientStats(c.id);grid.append(workspaceCard('Client workspace',c.name==='Fishlake NF'?'Fishlake NF':c.name,st.awaiting?st.awaiting+' station(s) awaiting commissioning.':'Configured instruments, measurements, alerts and station history.',()=>showView(clientRoute(c.id)),[['Stations',st.stations],['Reporting',st.reporting],['Alarms',st.alerts,st.alerts?'workspace-alert':''],['Offline',st.offline,st.offline?'workspace-warn':'']]))}
- if(me?.role==='admin')grid.append(workspaceCard('Owner only','Administrative','Firmware, auto DM, scheduled polls and client setup.',()=>showView('admin')));
+ if(me?.role==='admin')grid.append(workspaceCard('Owner only','Administrative','Notifications, firmware, auto DM, scheduled polls and client setup.',()=>showView('admin')));
  if(!grid.children.length)grid.append(el('div','empty','No client workspaces assigned.'));
  $('#home-checked').textContent='Checked '+new Date().toLocaleTimeString()
 }
