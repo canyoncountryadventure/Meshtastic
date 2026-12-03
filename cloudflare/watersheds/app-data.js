@@ -2,7 +2,7 @@ import {rateReadings} from '../../lib/watershed-rating.js';
 import {PRIVATE_STATION_IDS} from '../../lib/private-station-policy.js';
 import {ApiError,all,first,parse,decodeReading,placeholders,number} from './app-common.js';
 export const privateStation=id=>PRIVATE_STATION_IDS.includes(Number(id));
-const TYPES=['environment','device','mx2001','mx2501','water_distance','soil','rock_test','rugged_troll'];
+const TYPES=['environment','device','mx2001','mx2501','water_distance','soil','rock_test','rugged_troll','air_quality'];
 export async function stations(db,includePrivate=false){
  return (await all(db,'SELECT node_num,station_name,waterbody,station_type,rating_curve FROM creek_stations WHERE enabled=1 ORDER BY station_name'))
   .filter(s=>includePrivate||!privateStation(s.node_num)).map(s=>({...s,rating_curve:s.rating_curve?parse(s.rating_curve):null}));
