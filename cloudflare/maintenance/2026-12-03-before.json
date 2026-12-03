@@ -1,0 +1,622 @@
+{
+  "at": "2026-12-03T17:01:38.889Z",
+  "workers": [
+    {
+      "name": "cces-mesh-remote",
+      "modified": "2026-12-03T02:06:55.662549Z",
+      "schedules": {
+        "schedules": []
+      },
+      "subdomain": {
+        "enabled": true,
+        "previews_enabled": false
+      },
+      "observability": null,
+      "bindings": [
+        {
+          "name": "DB",
+          "type": "d1",
+          "id": "850bb203-caac-4695-bcc9-7ac10f97ad49"
+        },
+        {
+          "name": "FW_BIN",
+          "type": "kv_namespace",
+          "id": "12060cb3d21840428c3ded1cb9235d1a"
+        },
+        {
+          "name": "GATEWAY_KEY",
+          "type": "secret_text"
+        },
+        {
+          "name": "WATERSHED_DB",
+          "type": "d1",
+          "id": "63994aa2-c701-433c-8321-d2ea62564a04"
+        }
+      ],
+      "compatibility_date": "2026-11-24",
+      "limits": {
+        "cpu_ms": 100
+      }
+    },
+    {
+      "name": "cces-monitor",
+      "modified": "2026-12-03T16:52:15.741619Z",
+      "schedules": {
+        "schedules": [
+          {
+            "cron": "0 15 * * *",
+            "created_on": "2026-11-30T04:29:40.352253Z",
+            "modified_on": "2026-12-02T04:55:04.44943Z"
+          }
+        ]
+      },
+      "subdomain": {
+        "enabled": true,
+        "previews_enabled": false
+      },
+      "observability": null,
+      "bindings": [
+        {
+          "name": "ACCESS_AUD",
+          "type": "plain_text"
+        },
+        {
+          "name": "ACCESS_ISSUER",
+          "type": "plain_text"
+        },
+        {
+          "name": "ADMIN_EMAIL",
+          "type": "plain_text"
+        },
+        {
+          "name": "DB",
+          "type": "d1",
+          "id": "850bb203-caac-4695-bcc9-7ac10f97ad49"
+        },
+        {
+          "name": "FW_BIN",
+          "type": "kv_namespace",
+          "id": "12060cb3d21840428c3ded1cb9235d1a"
+        },
+        {
+          "name": "MODE",
+          "type": "plain_text"
+        },
+        {
+          "name": "TOKEN_VAULT_KEY",
+          "type": "secret_text"
+        },
+        {
+          "name": "WATERSHED_DB",
+          "type": "d1",
+          "id": "63994aa2-c701-433c-8321-d2ea62564a04"
+        },
+        {
+          "name": "WATERSHED_OWNER_PASSWORD",
+          "type": "secret_text"
+        },
+        {
+          "name": "WATERSHEDS",
+          "type": "service",
+          "service": "cces-watersheds"
+        }
+      ],
+      "compatibility_date": "2026-11-24",
+      "limits": null
+    },
+    {
+      "name": "cces-monitor-ingest",
+      "modified": "2026-11-28T17:51:34.761408Z",
+      "schedules": {
+        "schedules": [
+          {
+            "cron": "*/5 * * * *",
+            "created_on": "2026-11-25T01:14:42.499502Z",
+            "modified_on": "2026-12-02T04:55:04.44943Z"
+          }
+        ]
+      },
+      "subdomain": {
+        "enabled": true,
+        "previews_enabled": false
+      },
+      "observability": null,
+      "bindings": [
+        {
+          "name": "ALERT_FROM",
+          "type": "plain_text"
+        },
+        {
+          "name": "DB",
+          "type": "d1",
+          "id": "850bb203-caac-4695-bcc9-7ac10f97ad49"
+        },
+        {
+          "name": "MODE",
+          "type": "plain_text"
+        }
+      ],
+      "compatibility_date": "2026-11-24",
+      "limits": null
+    },
+    {
+      "name": "cces-monitor-public",
+      "modified": "2026-12-03T06:13:23.846559Z",
+      "schedules": {
+        "schedules": []
+      },
+      "subdomain": {
+        "enabled": false,
+        "previews_enabled": false
+      },
+      "observability": null,
+      "bindings": [
+        {
+          "name": "WATERSHEDS",
+          "type": "service",
+          "service": "cces-watersheds"
+        }
+      ],
+      "compatibility_date": "2026-11-24",
+      "limits": null
+    },
+    {
+      "name": "cces-paul-share",
+      "modified": "2026-12-02T20:21:46.397771Z",
+      "schedules": {
+        "schedules": [
+          {
+            "cron": "0 * * * *",
+            "created_on": "2026-12-02T19:11:35.268294Z",
+            "modified_on": "2026-12-02T19:11:35.268294Z"
+          }
+        ]
+      },
+      "subdomain": {
+        "enabled": false,
+        "previews_enabled": false
+      },
+      "observability": {
+        "enabled": true,
+        "head_sampling_rate": 1,
+        "redact_query_string": false,
+        "logs": {
+          "enabled": true,
+          "head_sampling_rate": 1,
+          "persist": true,
+          "invocation_logs": true
+        },
+        "traces": {
+          "enabled": false,
+          "persist": true,
+          "head_sampling_rate": 1
+        }
+      },
+      "bindings": [
+        {
+          "name": "NEON_URL",
+          "type": "secret_text"
+        },
+        {
+          "name": "SOURCE",
+          "type": "d1",
+          "id": "63994aa2-c701-433c-8321-d2ea62564a04"
+        }
+      ],
+      "compatibility_date": "2026-11-24",
+      "limits": null
+    },
+    {
+      "name": "cces-watershed-alert-scheduler",
+      "modified": "2026-11-29T16:08:47.281221Z",
+      "schedules": {
+        "schedules": []
+      },
+      "subdomain": {
+        "enabled": false,
+        "previews_enabled": false
+      },
+      "observability": {
+        "enabled": true,
+        "head_sampling_rate": 1,
+        "redact_query_string": false,
+        "logs": {
+          "enabled": true,
+          "head_sampling_rate": 1,
+          "persist": true,
+          "invocation_logs": true
+        },
+        "traces": {
+          "enabled": true,
+          "persist": true,
+          "head_sampling_rate": 1
+        }
+      },
+      "bindings": [
+        {
+          "name": "DB",
+          "type": "d1",
+          "id": "850bb203-caac-4695-bcc9-7ac10f97ad49"
+        },
+        {
+          "name": "SCHEDULER_SECRET",
+          "type": "secret_text"
+        }
+      ],
+      "compatibility_date": "2026-11-24",
+      "limits": null
+    },
+    {
+      "name": "cces-watershed-app-staging",
+      "modified": "2026-12-02T15:20:56.566296Z",
+      "schedules": {
+        "schedules": []
+      },
+      "subdomain": {
+        "enabled": true,
+        "previews_enabled": false
+      },
+      "observability": null,
+      "bindings": [
+        {
+          "name": "ALERTS_ENABLED",
+          "type": "plain_text"
+        },
+        {
+          "name": "APP_MODE",
+          "type": "plain_text"
+        },
+        {
+          "name": "APP_ORIGIN",
+          "type": "plain_text"
+        },
+        {
+          "name": "DB",
+          "type": "d1",
+          "id": "7f48067f-accd-4d7e-8b6c-3e165d453862"
+        },
+        {
+          "name": "INGEST_ENABLED",
+          "type": "plain_text"
+        },
+        {
+          "name": "INGEST_KEY",
+          "type": "secret_text"
+        },
+        {
+          "name": "OWNER_PASSWORD",
+          "type": "secret_text"
+        },
+        {
+          "name": "RUN_APP_ACCEPTANCE",
+          "type": "plain_text"
+        }
+      ],
+      "compatibility_date": "2026-12-01",
+      "limits": {
+        "cpu_ms": 100
+      }
+    },
+    {
+      "name": "cces-watershed-backup-acceptance",
+      "modified": "2026-12-02T16:42:54.322446Z",
+      "schedules": {
+        "schedules": []
+      },
+      "subdomain": {
+        "enabled": false,
+        "previews_enabled": false
+      },
+      "observability": null,
+      "bindings": [
+        {
+          "name": "ALERTS_ENABLED",
+          "type": "plain_text"
+        },
+        {
+          "name": "APP_MODE",
+          "type": "plain_text"
+        },
+        {
+          "name": "BACKUP",
+          "type": "kv_namespace",
+          "id": "28ae671c051b4737b4c79cbf932a9177"
+        },
+        {
+          "name": "DB",
+          "type": "d1",
+          "id": "7f48067f-accd-4d7e-8b6c-3e165d453862"
+        },
+        {
+          "name": "INGEST_ENABLED",
+          "type": "plain_text"
+        },
+        {
+          "name": "ISOLATED_BACKUP_ACCEPTANCE",
+          "type": "plain_text"
+        },
+        {
+          "name": "TEST_DATABASE_ID",
+          "type": "plain_text"
+        }
+      ],
+      "compatibility_date": "2026-12-01",
+      "limits": {
+        "cpu_ms": 100
+      }
+    },
+    {
+      "name": "cces-watershed-ingest",
+      "modified": "2026-12-02T04:43:26.609782Z",
+      "schedules": {
+        "schedules": []
+      },
+      "subdomain": {
+        "enabled": true,
+        "previews_enabled": false
+      },
+      "observability": {
+        "enabled": true,
+        "head_sampling_rate": 1,
+        "redact_query_string": true,
+        "logs": {
+          "enabled": true,
+          "head_sampling_rate": 1,
+          "persist": true,
+          "invocation_logs": true
+        },
+        "traces": {
+          "enabled": true,
+          "persist": true,
+          "head_sampling_rate": 1
+        }
+      },
+      "bindings": [
+        {
+          "name": "DB",
+          "type": "d1",
+          "id": "63994aa2-c701-433c-8321-d2ea62564a04"
+        },
+        {
+          "name": "INGEST_KEY",
+          "type": "secret_text"
+        },
+        {
+          "name": "MIGRATION_KEY",
+          "type": "secret_text"
+        },
+        {
+          "name": "NEON_SOURCE_DSN",
+          "type": "secret_text"
+        },
+        {
+          "name": "SYNC_PAUSED",
+          "type": "plain_text"
+        }
+      ],
+      "compatibility_date": "2026-12-01",
+      "limits": null
+    },
+    {
+      "name": "cces-watershed-ingest-staging",
+      "modified": "2026-12-02T03:47:28.598723Z",
+      "schedules": {
+        "schedules": []
+      },
+      "subdomain": {
+        "enabled": false,
+        "previews_enabled": false
+      },
+      "observability": null,
+      "bindings": [
+        {
+          "name": "DB",
+          "type": "d1",
+          "id": "95fb5537-f1c2-4312-b00e-04d665711cbe"
+        }
+      ],
+      "compatibility_date": "2026-11-24",
+      "limits": null
+    },
+    {
+      "name": "cces-watershed-native-staging",
+      "modified": "2026-12-02T05:30:08.576609Z",
+      "schedules": {
+        "schedules": []
+      },
+      "subdomain": {
+        "enabled": true,
+        "previews_enabled": false
+      },
+      "observability": null,
+      "bindings": [
+        {
+          "name": "DB",
+          "type": "d1",
+          "id": "7f48067f-accd-4d7e-8b6c-3e165d453862"
+        },
+        {
+          "name": "INGEST_KEY",
+          "type": "secret_text"
+        },
+        {
+          "name": "NATIVE_STAGING_ONLY",
+          "type": "plain_text"
+        },
+        {
+          "name": "RUN_NATIVE_ACCEPTANCE",
+          "type": "plain_text"
+        }
+      ],
+      "compatibility_date": "2026-12-01",
+      "limits": {
+        "cpu_ms": 100
+      }
+    },
+    {
+      "name": "cces-watersheds",
+      "modified": "2026-12-03T06:13:23.212326Z",
+      "schedules": {
+        "schedules": [
+          {
+            "cron": "* * * * *",
+            "created_on": "2026-12-02T06:04:01.407618Z",
+            "modified_on": "2026-12-02T06:04:01.407618Z"
+          }
+        ]
+      },
+      "subdomain": {
+        "enabled": true,
+        "previews_enabled": false
+      },
+      "observability": {
+        "enabled": true,
+        "head_sampling_rate": 0.1,
+        "redact_query_string": true,
+        "logs": {
+          "enabled": true,
+          "head_sampling_rate": 0.1,
+          "persist": true,
+          "invocation_logs": true
+        },
+        "traces": {
+          "enabled": true,
+          "persist": true,
+          "head_sampling_rate": 0.1
+        }
+      },
+      "bindings": [
+        {
+          "name": "ADMIN_WRITE_ENABLED",
+          "type": "plain_text"
+        },
+        {
+          "name": "ALERTS_ENABLED",
+          "type": "plain_text"
+        },
+        {
+          "name": "APP_MODE",
+          "type": "plain_text"
+        },
+        {
+          "name": "APP_ORIGIN",
+          "type": "plain_text"
+        },
+        {
+          "name": "BACKUP",
+          "type": "kv_namespace",
+          "id": "942a9e6dd6144b82bbb30fbbea27784c"
+        },
+        {
+          "name": "DB",
+          "type": "d1",
+          "id": "63994aa2-c701-433c-8321-d2ea62564a04"
+        },
+        {
+          "name": "EMAIL_PROVIDER_KEY",
+          "type": "secret_text"
+        },
+        {
+          "name": "EMAIL_SENDER",
+          "type": "secret_text"
+        },
+        {
+          "name": "INGEST_ENABLED",
+          "type": "plain_text"
+        },
+        {
+          "name": "INGEST_KEY",
+          "type": "secret_text"
+        },
+        {
+          "name": "OWNER_PASSWORD",
+          "type": "secret_text"
+        },
+        {
+          "name": "RUN_APP_ACCEPTANCE",
+          "type": "plain_text"
+        }
+      ],
+      "compatibility_date": "2026-12-01",
+      "limits": {
+        "cpu_ms": 100
+      }
+    },
+    {
+      "name": "se-utah-watersheds",
+      "modified": "2026-12-03T06:08:31.844534Z",
+      "schedules": {
+        "schedules": []
+      },
+      "subdomain": {
+        "enabled": true,
+        "previews_enabled": false
+      },
+      "observability": null,
+      "bindings": [
+        {
+          "name": "PUBLIC_PORTAL",
+          "type": "service",
+          "service": "cces-monitor-public"
+        },
+        {
+          "name": "SUBSCRIPTIONS",
+          "type": "service",
+          "service": "cces-watersheds"
+        }
+      ],
+      "compatibility_date": "2026-11-24",
+      "limits": null
+    }
+  ],
+  "domains": [
+    {
+      "hostname": "castlevalley.canyoncountryecological.com",
+      "worker": "cces-monitor"
+    },
+    {
+      "hostname": "fishlake.canyoncountryecological.com",
+      "worker": "cces-monitor"
+    },
+    {
+      "hostname": "seutwatersheds.pro",
+      "worker": "se-utah-watersheds"
+    },
+    {
+      "hostname": "www.seutwatersheds.pro",
+      "worker": "se-utah-watersheds"
+    },
+    {
+      "hostname": "monitor.canyoncountryecological.com",
+      "worker": "cces-monitor"
+    },
+    {
+      "hostname": "watersheds.canyoncountryecological.com",
+      "worker": "cces-monitor"
+    }
+  ],
+  "access": [
+    {
+      "name": "CCES Monitoring Dashboard",
+      "domains": [
+        "cces-monitor.raspy-lake-a7f4.workers.dev",
+        "castlevalley.canyoncountryecological.com",
+        "fishlake.canyoncountryecological.com",
+        "monitor.canyoncountryecological.com",
+        "watersheds.canyoncountryecological.com"
+      ]
+    }
+  ],
+  "zones": [
+    {
+      "id": "88594145e77c6d7f5e3f2e4d2efbd1c4",
+      "name": "canyoncountryecological.com",
+      "status": "active"
+    },
+    {
+      "id": "310a086eb1ea34f3f4e0b4a3734ac7eb",
+      "name": "seutwatersheds.pro",
+      "status": "active"
+    }
+  ]
+}
