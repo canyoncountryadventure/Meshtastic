@@ -6,7 +6,7 @@ import {database} from './test-db.mjs';
 import {normalizePackets,storeNativePackets} from './native.js';
 import {readData} from './app-data.js';
 const packet={from:2740603892,type:'air_quality',packet_id:123,timestamp:Math.floor(Date.now()/1000),payload:{source:'heltec_wired',temperature_c:0,relative_humidity:0,pm1_ug_m3:0,pm25_ug_m3:18,pm10_ug_m3:19}};
-test('wired air quality retains independent type, zero values, retry identity and private visibility',async()=>{
+test('wired air quality retains independent type, zero values, retry identity and scoped public visibility',async()=>{
  const {db}=database(),{rows}=await normalizePackets(packet);
  assert.equal((await storeNativePackets(db,rows)).length,1);
  assert.equal((await storeNativePackets(db,rows)).length,0);
@@ -14,7 +14,7 @@ test('wired air quality retains independent type, zero values, retry identity an
  assert.equal(r.telemetry_type,'air_quality');assert.equal(r.temperature_c,0);
  assert.equal(r.metrics.pm1_ug_m3,0);assert.equal(r.metrics.relative_humidity,0);
  assert.equal(r.metrics.pm25_ug_m3,18);assert.equal(r.metrics.pm10_ug_m3,19);
- assert.equal((await readData(db,12,false)).latest.some(r=>r.node_num===2740603892),false);
+ const publicData=await readData(db,12,false,2740603892),published=publicData.latest.find(r=>r.node_num===2740603892);assert.equal(published.metrics.pm1_ug_m3,0);assert.equal(published.metrics.relative_humidity,0);assert.deepEqual(published.radio,{});assert.deepEqual(Object.keys(published.metrics).sort(),['pm10_ug_m3','pm1_ug_m3','pm25_ug_m3','relative_humidity','source'].sort());
  for(const payload of [{source:'heltec_wired',pm1_ug_m3:0,pm25_ug_m3:0,pm10_ug_m3:0},{source:'heltec_wired',temperature_c:10,relative_humidity:50}])assert.equal((await normalizePackets({...packet,payload})).rows.length,1);
  for(const change of [{from:1949224949},{payload:{...packet.payload,relative_humidity:101}},{payload:{...packet.payload,pm1_ug_m3:-1}},{payload:{...packet.payload,source:'heltec_ble'}},{payload:{source:'heltec_wired'}}])await assert.rejects(normalizePackets({...packet,...change}));
 });
