@@ -7,3 +7,7 @@ It is now an internal service dependency of the neutral `se-utah-watersheds` pub
 By the user's December 2 instruction, `monitor.canyoncountryecological.com` and `watersheds.canyoncountryecological.com` now point to the private `cces-monitor` application and are covered by its existing Cloudflare Access policy. They no longer point to this public gateway. The retained Sign in target in this gateway is `https://monitor.canyoncountryecological.com/`, with no workers.dev address in that browser link.
 
 The neutral public entry point strips sign-in links and business chrome. Browser verification after restoring the private custom domains confirmed public Pack Creek measurements still load. Domain reassignment does not change service-binding invocation of this gateway.
+
+## Moab public air monitoring — December 2, 2026
+
+The public dashboard now includes Moab under Water and Environmental Sensors. Native public reads expose only wired AHT20 temperature and humidity and PMS5003 PM1, PM2.5 and PM10 concentrations, including timestamps and the PM screening indicators. The public relay independently filters Moab to `air_quality` with `source: heltec_wired`; other Moab observations, historical HOBO data, radio metadata, particle-count diagnostics and private station data remain restricted. Owner access is unchanged. The shared private station policy remains intact for subscriptions and other applications; public email subscription eligibility is unchanged. No firmware, ingest, alert configuration or sensor interval changes were made.
