@@ -973,14 +973,17 @@ function drawFirmware(){
  if(!fwData)return;
  const d=fwData,g=d.gateway||{},h=d.health?.[0]||{},now=Date.now(),received=h.received_at?Date.parse(h.received_at.replace(' ','T')+'Z'):0;
  const fresh=received&&now-received<30*60*1000;
+ const installation=d.installation||{};
  const phase=String(h.note||'').split('phase=')[1]?.split(',')[0];
  const stages={'0':'Idle / download retry','1':'Image staged','2':'Installing','3':'Booted','4':'Cloud boot confirmed','5':'Recovery required'};
  const stats=document.querySelector('#fw-stats');stats.replaceChildren(
    fwStat('Cloudflare policy','Version '+(g.version??'—')+(g.ota_enabled?' · OTA enabled':' · OTA off')),
    fwStat('Gateway last seen',fwWhen(h.received_at)),
    fwStat('Recovery loader',fresh&&h.note?.includes('loader_ready=1')?'Ready':'Not recently verified'),
-   fwStat('Installer status',stages[phase]||'Not reported'),
-   fwStat('Installed revision',String(h.note||'').split('applied=')[1]?.split(',')[0]||h.firmware||'Unknown'),
+   fwStat('Installer status',installation.source==='manual-local'&&!g.ota_enabled?'Local Wi-Fi installed / OTA off':stages[phase]||'Not reported'),
+   fwStat('Installed revision',installation.version||'Unknown'),
+   fwStat('Installation evidence',installation.source==='manual-local'?'Operator-confirmed local flash':'Gateway OTA report'),
+   fwStat('Last cloud OTA marker',installation.reported_ota_version||'Not reported'),
    fwStat('Continuous uptime',h.uptime_seconds==null?'Unknown':Math.floor(h.uptime_seconds/3600)+'h '+Math.floor(h.uptime_seconds%3600/60)+'m'));
  document.querySelector('#fw-disable').disabled=!g.ota_enabled;
  document.querySelector('#fw-release-count').textContent=d.releases.length+' stored release(s)';
@@ -997,7 +1000,7 @@ function drawFirmware(){
   info.append(tags,el('small','','SHA-256: '+release.sha256),el('small','',Number(release.size_bytes).toLocaleString()+' bytes · '+fwWhen(release.created_at)),el('small','',release.storage==='github'?'Ready for V10 remote download':'Cloudflare-hosted: Heltec firmware host support required'));
   const cloudReady=release.storage==='cloudflare_kv'&&fresh&&h.note?.includes('fw_kv=1');
   const sourceReady=release.storage==='github'||cloudReady;
-  const installed=String(h.note||'').includes('applied='+release.version);
+  const installed=installation.version===release.version;
   const actions=el('div'),btn=el('button','',installed?'Installed':sourceReady?'Approve & install':'Gateway V11 required');
   btn.type='button';btn.disabled=g.ota_enabled||!sourceReady||!fresh||!h.note?.includes('loader_ready=1')||installed;
   if(sourceReady&&!installed)btn.onclick=()=>fwDeploy(release);
@@ -1314,6 +1317,13 @@ export function mayAccess(actor, clientId) { return actor.role === 'admin' || ac
 /* Dedicated firmware manager. All requests pass Cloudflare Access and origin checks. */
 const fwHex=buf=>Array.from(new Uint8Array(buf)).map(v=>v.toString(16).padStart(2,'0')).join('');
 const fwName=v=>typeof v==='string' && /^[a-zA-Z0-9][a-zA-Z0-9._-]{2,62}$/.test(v);
+async function fwInstallation(env,h){
+ const marker=String(h?.note||'').split('applied=')[1]?.split(',')[0]||null;
+ const evidence=await env.DB.prepare("SELECT a.action,a.note,r.version FROM mesh_firmware_actions a JOIN mesh_firmware_releases r ON r.id=a.release_id WHERE a.gateway_id='heltec-moab' AND a.action IN ('manual-install','verified-boot') ORDER BY a.created_at DESC,a.rowid DESC LIMIT 1").first();
+ const prior=evidence?.note?.split('previous_ota_marker=')[1]?.split(';')[0];
+ if(evidence?.action==='manual-install'&&evidence.version&&(!marker||marker===prior||marker===evidence.version))return {version:evidence.version,source:'manual-local',reported_ota_version:marker};
+ return {version:marker||h?.firmware||null,source:marker?'cloud-ota':'unknown',reported_ota_version:marker};
+}
 async function firmwareApi(request,env,actor,url){
  const path=url.pathname,method=request.method;
  if(actor.role!=='admin')return fail('Forbidden',403);
@@ -1324,7 +1334,7 @@ async function firmwareApi(request,env,actor,url){
    env.DB.prepare("SELECT id,version,sha256,size_bytes,file_url,storage,created_at,created_by FROM mesh_firmware_releases WHERE gateway_id='heltec-moab' ORDER BY created_at DESC LIMIT 30").all(),
    env.DB.prepare("SELECT a.action,a.created_at,a.actor_email,a.note,a.config_version,r.version AS release_version FROM mesh_firmware_actions a LEFT JOIN mesh_firmware_releases r ON r.id=a.release_id WHERE a.gateway_id='heltec-moab' ORDER BY a.created_at DESC LIMIT 30").all()
   ]);
-  return json({gateway:g,health:health.results,releases:releases.results,actions:actions.results,cloudflare_storage_ready:!!env.FW_BIN});
+  return json({gateway:g,health:health.results,releases:releases.results,actions:actions.results,installation:await fwInstallation(env,health.results?.[0]),cloudflare_storage_ready:!!env.FW_BIN});
  }
  if(path==='/api/firmware/upload'&&method==='POST'){
   if(!env.FW_BIN)return fail('Firmware storage unavailable',503);
@@ -1390,7 +1400,7 @@ async function firmwareApi(request,env,actor,url){
   const h=await env.DB.prepare("SELECT received_at,note FROM mesh_gateway_health WHERE gateway_id='heltec-moab' ORDER BY id DESC LIMIT 1").first();
   const age=h?Date.now()-Date.parse(String(h.received_at).replace(' ','T')+'Z'):Infinity;
   if(age>1800000||!h?.note?.includes('loader_ready=1'))return fail('CCA recovery loader has not checked in during the past 30 minutes',409);
-  if(String(h.note).includes('applied='+release.version))return fail('This release is already installed and verified',409);
+  if((await fwInstallation(env,h)).version===release.version)return fail('This release is already recorded as installed',409);
   if(release.storage==='cloudflare_kv'){
    if(!h.note.includes('fw_kv=1'))return fail('Gateway V11 with Cloudflare firmware download support is required',409);
    const readyAt=Date.parse(String(release.created_at).replace(' ','T')+'Z')+120000;
