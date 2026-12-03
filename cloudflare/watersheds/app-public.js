@@ -17,7 +17,7 @@ export async function publicSubscriptions(request,env,body={}){
   const secret=token(),saved=await first(db,`INSERT INTO watershed_public_email_access(email,token_hash,token_expires_at,last_requested_at) VALUES(?,?,?,?)
    ON CONFLICT(email) DO UPDATE SET token_hash=excluded.token_hash,token_expires_at=excluded.token_expires_at,last_requested_at=excluded.last_requested_at
    WHERE julianday(watershed_public_email_access.last_requested_at)<julianday('now','-10 minutes') RETURNING email`,email,await hash(secret),new Date(Date.now()+1200000).toISOString(),now());
-  if(saved)await sendEmail(env,email,'Confirm your Moab Watersheds email alerts',`To set up or manage your own Moab Watersheds notifications, open this secure one-time link (valid for 20 minutes):\n\n${env.APP_ORIGIN}/notifications#verify=${encodeURIComponent(secret)}\n\nIf you did not request this, ignore the message. Your email is not subscribed until you confirm.`);
+  if(saved)await sendEmail(env,email,'Confirm your Moab Watersheds email alerts',`To set up or manage your own Moab Watersheds notifications, open this secure one-time link (valid for 20 minutes):\n\nhttps://seutwatersheds.pro/notifications#verify=${encodeURIComponent(secret)}\n\nIf you did not request this, ignore the message. Your email is not subscribed until you confirm.`);
   return json({ok:true,message:'If the request is eligible, check your email for a private sign-in link. Allow up to 10 minutes between requests.'});
  }
  if(request.method==='POST'&&body.action==='verify'){
