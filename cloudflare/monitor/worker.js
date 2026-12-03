@@ -1873,6 +1873,10 @@ if (path === '/api/me' && method === 'GET') return json(actor);
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (env.MODE === 'dashboard' && url.hostname === 'cces-monitor.raspy-lake-a7f4.workers.dev' &&
+        ['GET', 'HEAD'].includes(request.method) && !url.pathname.startsWith('/api/')) {
+      return Response.redirect('https://monitor.canyoncountryecological.com' + url.pathname + url.search, 302);
+    }
     try {
       if (url.pathname === '/api/health' && request.method === 'GET') return json({ ok: true });
       if (env.MODE === 'ingest') {
