@@ -167,7 +167,7 @@ button.workspace-card:hover{border-color:var(--aqua);box-shadow:0 2px 8px #18364
 <div class="overview-heading"><h2>Workspaces</h2><small id="home-checked">Loading…</small></div><div class="workspace-grid" id="home-workspaces"></div><p id="home-message" class="workspace-status" role="status"></p>
 </section>
 <section id="watersheds-view" class="workspace-page watershed-native" hidden>
-<div class="workspace-tools watershed-toolbar"><span>SE Utah Watersheds</span><button type="button" id="watersheds-refresh">Refresh measurements</button></div>
+<div class="workspace-tools watershed-toolbar"><span>SE Utah Watersheds</span><div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap"><a class="workspace-button" id="watersheds-public-view" href="https://seutwatersheds.pro/" target="_blank" rel="noopener noreferrer">Open public view ↗</a><button type="button" id="watersheds-refresh">Refresh measurements</button></div></div>
 <p id="watershed-status" class="workspace-status" role="status" hidden>Loading watershed stations…</p>
 <iframe id="watershed-frame" title="SE Utah Watersheds · station readings, charts and history" style="display:block;width:100%;height:1100px;border:0"></iframe>
 </section>
