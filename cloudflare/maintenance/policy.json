@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-03T17:04:32.933Z",
+  "active_cron": {
+    "cces-watersheds": [
+      "* * * * *"
+    ],
+    "cces-paul-share": [
+      "0 * * * *"
+    ],
+    "cces-monitor": [
+      "0 15 * * *"
+    ]
+  },
+  "disabled_cron": {
+    "cces-monitor-ingest": []
+  },
+  "retained_inactive": [
+    "cces-watershed-ingest",
+    "cces-watershed-alert-scheduler",
+    "cces-watershed-ingest-staging",
+    "cces-watershed-native-staging",
+    "cces-watershed-app-staging",
+    "cces-watershed-backup-acceptance"
+  ],
+  "inactive_public_endpoints": {
+    "workers_dev": false,
+    "previews": false
+  },
+  "sampled_logging": {
+    "workers": [
+      "cces-monitor",
+      "cces-mesh-remote",
+      "cces-monitor-public",
+      "se-utah-watersheds"
+    ],
+    "enabled": true,
+    "head_sampling_rate": 0.01,
+    "query_string_redaction": true,
+    "traces": false
+  },
+  "preserve": {
+    "worker_bindings": true,
+    "worker_runtime": true,
+    "cloudflare_access": true,
+    "domains": true,
+    "production_databases": true,
+    "production_kv": true,
+    "rollback_test_storage": true
+  },
+  "notes": [
+    "This file records the applied desired state; it is not an automatic deployment mechanism.",
+    "Retained inactive workers have no cron, custom domains, zone routes or configured service-binding callers.",
+    "Do not re-enable the shadow importer or direct-ingest cron during an ordinary application deployment.",
+    "The direct-ingest lift-station Worker remains available for future commissioning, with scheduling disabled; its mail provider is not configured.",
+    "Application-only metadata maintenance; no device flash, credentials rotation, email dispatch or storage deletion."
+  ]
+}
