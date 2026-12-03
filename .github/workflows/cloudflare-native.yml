@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: '24'
       - name: Native writer, privacy, alerts, backup and portal checks
-        run: node --test cloudflare/watersheds/worker.test.mjs cloudflare/watersheds/native.test.mjs cloudflare/watersheds/app.test.mjs cloudflare/monitor/watershed-feed.test.mjs cloudflare/monitor/watershed-dashboard.test.mjs cloudflare/monitor/watershed-view.test.mjs cloudflare/monitor/workspace-navigation.test.mjs tests/emergency-telemetry-backup.test.mjs cloudflare/vercel-retirement/retirement.test.mjs cloudflare/paul-share/worker.test.mjs
+        run: node --test cloudflare/watersheds/air-quality.test.mjs cloudflare/watersheds/worker.test.mjs cloudflare/watersheds/native.test.mjs cloudflare/watersheds/app.test.mjs cloudflare/monitor/watershed-feed.test.mjs cloudflare/monitor/watershed-dashboard.test.mjs cloudflare/monitor/watershed-view.test.mjs cloudflare/monitor/workspace-navigation.test.mjs tests/emergency-telemetry-backup.test.mjs cloudflare/vercel-retirement/retirement.test.mjs cloudflare/paul-share/worker.test.mjs
       - name: Transfer preservation checks
         run: python3 cloudflare/watersheds/transfer_test.py
       - name: Production checker regression tests
