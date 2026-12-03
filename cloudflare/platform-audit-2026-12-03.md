@@ -1,5 +1,21 @@
 # Cloudflare application and Worker audit — December 3, 2026
 
+## Maintenance applied after a second audit
+
+**Completed December 3, 2026, approximately 10:03–10:05 AM MST**, following the operator's instruction to re-audit and make the edits.
+
+- Disabled the unused five-minute direct-ingest lift-station cron (288 scheduled runs/day).
+- Closed the retired importer's public endpoint and the two still-public staging endpoints. All six retained migration/test Workers now have workers.dev/preview access off and no scheduled, domain, zone-route or configured service-binding callers.
+- Added 1% sampled execution logging with query-string redaction to four active Workers; traces off.
+- Refreshed the portal/native/public READMEs for active DNS, current service bindings, current V20 application and confirmed wired AQ uploads.
+- Verified all Worker bindings and runtime settings were preserved and all 13 HTTPS probes passed. The three production schedules remain enabled.
+- Retained code, credentials and databases/KV/backups during the migration observation period. No firmware update or storage deletion was performed.
+
+[Applied policy, verification and rollback](maintenance/README.md) · [Before snapshot](maintenance/2026-12-03-before.json) · [Verified after receipt](maintenance/2026-12-03-after.json)
+
+**The read-only findings below are the pre-maintenance snapshot.** References there to missing logging, open retired endpoints or unused active cron describe the earlier state; the completion record above supersedes those items.
+
+
 Read-only audit refreshed approximately **9:43–9:46 AM MST**. This updates the December 2 inventory. No Worker, route, schedule, binding, credential, database or KV namespace was deleted, disabled or modified. Only this audit document was added to the repository.
 
 ## Findings and recommended action
