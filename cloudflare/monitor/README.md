@@ -7,3 +7,11 @@
 Build with `node cloudflare/monitor/build.mjs` and test with `node --test cloudflare/monitor/watershed-feed.test.mjs cloudflare/monitor/watershed-dashboard.test.mjs cloudflare/monitor/watershed-view.test.mjs cloudflare/monitor/workspace-navigation.test.mjs`. Upload the manifest's module files to the existing `cces-monitor` Worker. Preserve existing settings and bindings, add `WATERSHED_DB` for D1 `63994aa2-c701-433c-8321-d2ea62564a04`, add service binding `WATERSHEDS` to `cces-watersheds` and secret `WATERSHED_OWNER_PASSWORD` using the existing native owner password, and remove obsolete `WATERSHED_PORTAL_DSN`. Never put that password in source or a plain variable. Preserve the existing daily state-gauge schedule. Do not replace `DB`, Cloudflare Access configuration, firmware KV or token-vault credentials.
 
 The source snapshot was captured from the live Worker on December 2, 2026 before making this change. Its unrelated client, pump, station comparison and firmware management behavior is retained.
+
+## Private addresses restored — December 2, 2026
+
+The private dashboard uses `monitor.canyoncountryecological.com`; its watershed workspace uses `watersheds.canyoncountryecological.com`. Both hostnames now target `cces-monitor`, alongside the existing Castle Valley and Fishlake hostnames. All five destinations, including the retained legacy workers.dev address, are covered by the same Access application. The application's primary domain is the branded monitor address. Its audience, identity provider, 24-hour session settings and existing allow-policy rules were preserved.
+
+Legacy workers.dev browser GET/HEAD page requests redirect to the branded monitor address with their path and query intact. API requests and non-GET actions are not redirected. Internal service origins and firmware download endpoints remain unchanged. The public proxy's sign-in destination also uses the branded monitor address.
+
+Browser checks confirmed all four branded private addresses reach the existing Access sign-in page for their own hostname. Public readings still load through the separate public Worker. All 12 monitor regression checks pass, along with direct redirect/path/query/API assertions. Authenticated browser sessions were not available for a post-login visual check.
