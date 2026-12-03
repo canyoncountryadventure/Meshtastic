@@ -1,0 +1,290 @@
+{
+  "at": "2026-12-03T17:04:32.933Z",
+  "changes": {
+    "disabledCron": "cces-monitor-ingest",
+    "endpoints": [
+      {
+        "name": "cces-watershed-ingest",
+        "changed": true,
+        "publicEnabled": false
+      },
+      {
+        "name": "cces-watershed-alert-scheduler",
+        "changed": false,
+        "publicEnabled": false
+      },
+      {
+        "name": "cces-watershed-ingest-staging",
+        "changed": false,
+        "publicEnabled": false
+      },
+      {
+        "name": "cces-watershed-native-staging",
+        "changed": true,
+        "publicEnabled": false
+      },
+      {
+        "name": "cces-watershed-app-staging",
+        "changed": true,
+        "publicEnabled": false
+      },
+      {
+        "name": "cces-watershed-backup-acceptance",
+        "changed": false,
+        "publicEnabled": false
+      }
+    ],
+    "logging": [
+      {
+        "name": "cces-monitor",
+        "bindingsPreserved": true,
+        "runtimePreserved": true,
+        "sampleRate": 0.01,
+        "queryRedaction": true
+      },
+      {
+        "name": "cces-mesh-remote",
+        "bindingsPreserved": true,
+        "runtimePreserved": true,
+        "sampleRate": 0.01,
+        "queryRedaction": true
+      },
+      {
+        "name": "cces-monitor-public",
+        "bindingsPreserved": true,
+        "runtimePreserved": true,
+        "sampleRate": 0.01,
+        "queryRedaction": true
+      },
+      {
+        "name": "se-utah-watersheds",
+        "bindingsPreserved": true,
+        "runtimePreserved": true,
+        "sampleRate": 0.01,
+        "queryRedaction": true
+      }
+    ]
+  },
+  "verification": {
+    "allBindingsAndRuntimePreserved": true,
+    "schedules": [
+      {
+        "worker": "cces-mesh-remote",
+        "cron": []
+      },
+      {
+        "worker": "cces-monitor",
+        "cron": [
+          "0 15 * * *"
+        ]
+      },
+      {
+        "worker": "cces-monitor-ingest",
+        "cron": []
+      },
+      {
+        "worker": "cces-monitor-public",
+        "cron": []
+      },
+      {
+        "worker": "cces-paul-share",
+        "cron": [
+          "0 * * * *"
+        ]
+      },
+      {
+        "worker": "cces-watershed-alert-scheduler",
+        "cron": []
+      },
+      {
+        "worker": "cces-watershed-app-staging",
+        "cron": []
+      },
+      {
+        "worker": "cces-watershed-backup-acceptance",
+        "cron": []
+      },
+      {
+        "worker": "cces-watershed-ingest",
+        "cron": []
+      },
+      {
+        "worker": "cces-watershed-ingest-staging",
+        "cron": []
+      },
+      {
+        "worker": "cces-watershed-native-staging",
+        "cron": []
+      },
+      {
+        "worker": "cces-watersheds",
+        "cron": [
+          "* * * * *"
+        ]
+      },
+      {
+        "worker": "se-utah-watersheds",
+        "cron": []
+      }
+    ],
+    "domains": [
+      {
+        "hostname": "castlevalley.canyoncountryecological.com",
+        "worker": "cces-monitor"
+      },
+      {
+        "hostname": "fishlake.canyoncountryecological.com",
+        "worker": "cces-monitor"
+      },
+      {
+        "hostname": "seutwatersheds.pro",
+        "worker": "se-utah-watersheds"
+      },
+      {
+        "hostname": "www.seutwatersheds.pro",
+        "worker": "se-utah-watersheds"
+      },
+      {
+        "hostname": "monitor.canyoncountryecological.com",
+        "worker": "cces-monitor"
+      },
+      {
+        "hostname": "watersheds.canyoncountryecological.com",
+        "worker": "cces-monitor"
+      }
+    ],
+    "http": [
+      {
+        "name": "public",
+        "status": "200",
+        "expected": 200,
+        "ok": true,
+        "error": null
+      },
+      {
+        "name": "public www",
+        "status": "200",
+        "expected": 200,
+        "ok": true,
+        "error": null
+      },
+      {
+        "name": "public notifications",
+        "status": "200",
+        "expected": 200,
+        "ok": true,
+        "error": null
+      },
+      {
+        "name": "public Moab",
+        "status": "200",
+        "expected": 200,
+        "ok": true,
+        "error": null
+      },
+      {
+        "name": "private station denied",
+        "status": "403",
+        "expected": 403,
+        "ok": true,
+        "error": null
+      },
+      {
+        "name": "private monitor",
+        "status": "302",
+        "expected": 302,
+        "ok": true,
+        "error": null
+      },
+      {
+        "name": "private watersheds",
+        "status": "302",
+        "expected": 302,
+        "ok": true,
+        "error": null
+      },
+      {
+        "name": "private Castle Valley",
+        "status": "302",
+        "expected": 302,
+        "ok": true,
+        "error": null
+      },
+      {
+        "name": "private Fishlake",
+        "status": "302",
+        "expected": 302,
+        "ok": true,
+        "error": null
+      },
+      {
+        "name": "native health",
+        "status": "200",
+        "expected": 200,
+        "ok": true,
+        "error": null
+      },
+      {
+        "name": "retired importer",
+        "status": "404",
+        "expected": 404,
+        "ok": true,
+        "error": null
+      },
+      {
+        "name": "closed native staging",
+        "status": "404",
+        "expected": 404,
+        "ok": true,
+        "error": null
+      },
+      {
+        "name": "closed app staging",
+        "status": "404",
+        "expected": 404,
+        "ok": true,
+        "error": null
+      }
+    ],
+    "nativeData": [
+      [
+        {
+          "key": "scheduler_health",
+          "value": "{\"ok\":true,\"at\":\"2026-12-03T17:04:01.528Z\",\"backup\":{\"replayed\":0,\"more\":false},\"alerts\":{\"processed\":0,\"offline\":{\"checked\":6,\"changed\":0},\"sent\":0,\"configured\":true}}"
+        }
+      ],
+      [
+        {
+          "status": "processed",
+          "n": 485
+        }
+      ],
+      [
+        {
+          "latest_receipt": "2026-12-03T16:59:55.666Z"
+        }
+      ],
+      [
+        {
+          "observed_at": "2026-12-03T16:17:00.000Z",
+          "temperature_c": 14.05,
+          "humidity": 60.54,
+          "pm1": 0,
+          "pm25": 0,
+          "pm10": 0
+        }
+      ]
+    ]
+  },
+  "retained": [
+    "all 13 Worker source deployments",
+    "production and isolated D1 databases",
+    "firmware and telemetry backup KV",
+    "inactive service credentials",
+    "migration snapshots"
+  ],
+  "limits": [
+    "sampled logs are not a full request census",
+    "no new email delivery or Neon destination reconciliation performed"
+  ]
+}
