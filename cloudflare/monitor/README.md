@@ -26,3 +26,11 @@ The production monitor Worker was updated using content-only deployment, preserv
 
 ## Notifications and public subscriber management
 The owner-only Administrative workspace now contains a Notifications & Alerts card linking to `/watershed-app/notifications` in a new tab behind the existing Access policy. The private watershed toolbar contains only its title and Refresh measurements; notifications are no longer shown there. Notification rules include both owner-created alerts and public-subscriber rules, labeled with their verified email. Administrators can edit thresholds, public stations, enabled state or delete public rules. A public rule must retain its verified recipient and cannot target private stations. The native D1 alert engine and existing rules remain intact; no firmware update is required.
+
+## Maintenance state — December 3, 2026
+
+The authorized re-audit and maintenance pass disabled the unused `cces-monitor-ingest` five-minute cron and closed workers.dev/preview access for the retired watershed importer and acceptance/staging services. Their code, credentials and storage remain retained for rollback during the migration observation period. Do not reactivate the importer or its sync, or re-enable lift-station scheduling, as part of an ordinary deployment.
+
+`cces-monitor`, `cces-mesh-remote`, `cces-monitor-public` and `se-utah-watersheds` now retain **1% sampled execution logs with query-string redaction**; traces are off for these four services. Preserve those settings on deployment. Sampling is not a complete error census and is not an account-wide cost cap. The authoritative minute scheduler, hourly restricted export, daily state-gauge sync, active service bindings, custom domains and Access policy remain intact.
+
+See [maintenance policy and rollback](../maintenance/README.md) and the [December 3 audit](../platform-audit-2026-12-03.md).
