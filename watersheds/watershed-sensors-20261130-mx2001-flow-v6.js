@@ -404,12 +404,28 @@ function renderSensorDiagnostics(){
    }
  }
 }
+// EPA 40 CFR 58 Appendix G (2024 revision); PM1 uses PM2.5 bands as a local proxy.
+const pmBands={pm1:[9,35.4,55.4,125.4,225.4],pm25:[9,35.4,55.4,125.4,225.4],pm10:[54,154,254,354,424]};
+const pmCategories=['Good','Moderate','Unhealthy for sensitive groups','Unhealthy','Very unhealthy','Hazardous'];
+const pmProxyCategories=['Low','Moderate','Elevated','High','Very high','Extreme'];
+function pmScreening(key,n,observedAt,now=Date.now()){
+ if(!pmBands[key]||typeof n!=='number'||!Number.isFinite(n)||n<0)return {level:-1,label:'No measurement'};
+ const age=now-Date.parse(observedAt);
+ if(!Number.isFinite(age)||age< -60000||age>2*3600000)return {level:-1,label:'Stale reading'};
+ const concentration=key==='pm10'?Math.trunc(n):Math.trunc(n*10)/10;
+ const index=pmBands[key].findIndex(max=>concentration<=max),level=index<0?5:index;
+ return {level,label:(key==='pm1'?pmProxyCategories:pmCategories)[level]};
+}
 function renderAirQuality(){
  for(const key of airMetrics){
   const card=$(key+'Card');if(!card)continue;card.hidden=!moab();
-  const m=metrics[key],r=latestAir(m.convert);
-  $(key+'Value').textContent=value(r?m.convert(r):null,m.decimals);
+  const m=metrics[key],r=latestAir(m.convert),n=r?m.convert(r):null;
+  $(key+'Value').textContent=value(n,m.decimals);
   $(key+'Time').textContent=r?'Observed '+date(r.observed_at):'Awaiting wired sensor upload';
+  if(pmBands[key]){
+   const indicator=$(key+'Indicator'),status=pmScreening(key,n,r?.observed_at);
+   if(indicator){indicator.className='pm-indicator pm-level-'+(status.level<0?'none':status.level);indicator.textContent=status.label+(status.level<0?'':key==='pm1'?' · PM1 proxy':' · AQI band');}
+  }
  }
 }
 function renderConditions(){
