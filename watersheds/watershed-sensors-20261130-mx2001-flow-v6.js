@@ -19,6 +19,8 @@ const temp=r=>{if(!['rugged_troll','mx2001','environment','air_quality'].include
 const battery=r=>{const v=n(r?.metrics?.battery_level??r?.metrics?.battery_percent??r?.metrics?.battery_pct);return r?.telemetry_type==='device'&&v!==null&&v>=0&&v<=100?v:null;};
 const batteryVoltage=r=>{const v=n(r?.metrics?.voltage??r?.metrics?.battery_voltage);return r?.telemetry_type==='device'&&v!==null&&v>0&&v<7?v:null;};
 const moab=()=>state.node===2740603892;
+let ownerUnlocked=false;
+const publicMoab=()=>moab()&&!ownerUnlocked;
 const wired=r=>Number(r?.node_num)===2740603892&&r?.telemetry_type==='air_quality'&&r?.metrics?.source==='heltec_wired';
 const airValue=(r,key)=>wired(r)?n(r.metrics?.[key]):null;
 const airMetrics=['humidity','pm1','pm25','pm10'];
@@ -126,6 +128,7 @@ function routeSignal(r){
  return pieces.join(' · ')||'Not reported';
 }
 function renderRoutes(){
+ const section=$('routeHeading')?.closest('section');if(section)section.hidden=publicMoab();
  const packets=[...new Map([...state.recent,...state.readings].filter(routeHasData).map(r=>[String(r.id??r.observed_at+r.telemetry_type),r])).values()].sort((a,b)=>new Date(b.observed_at)-new Date(a.observed_at));
  const newest=[...state.latest,...state.readings].filter(routeHasData).sort((a,b)=>new Date(b.observed_at)-new Date(a.observed_at))[0];
  $('routeHopCount').textContent=newest?(routeHops(newest)===null?'Unknown':String(routeHops(newest))):'—';
@@ -429,6 +432,8 @@ function renderAirQuality(){
  }
 }
 function renderConditions(){
+ if($('batteryCard'))$('batteryCard').hidden=publicMoab();
+ if(publicMoab()&&!['temp','humidity','pm1','pm25','pm10'].includes(state.metric))state.metric='temp';
  const station=site(),relay=station.kind==='relay',air=station.kind==='air',radioOnly=station.radioOnly===true,temperatureOnly=(relay||air)&&!radioOnly,groundwater=station.kind==='groundwater',mxOnly=station.mxOnly===true,water=state.node===1949224949?latestPackUltrasonic():latest('water_distance',stage),hs=latest('mx2001',stage),troll=latest('rugged_troll',stage),level=groundwater?(hs||troll):mxOnly?hs:([1949224949,1695962694].includes(state.node)?water:(water||hs)),rated=latestRatedStage(),therm=groundwater?state.latest.find(r=>['mx2001','rugged_troll'].includes(r.telemetry_type)&&temp(r)!==null):moab()?latestAir(temp):latest(temperatureOnly?'environment':'mx2001',temp),device=state.latest.find(r=>r.telemetry_type==='device'&&(battery(r)!==null||batteryVoltage(r)!==null));
   $('stationTitle').textContent=station.name;if($('stationSubtitle'))$('stationSubtitle').textContent=station.detail;$('temperatureLabel').textContent=temperatureOnly?'Air temperature':groundwater?'Groundwater temperature':state.node===1695962694?'HOBO MX2001 water temperature':'Water temperature';$('stageLabel').textContent=groundwater?'Water depth above logger':mxOnly?'HOBO MX2001 stage':state.node===1695962694?'MB7388 ultrasonic stage':station.sensor+' stage';
   if((state.node===1695962694||radioOnly)&&state.metric==='temp')state.metric=radioOnly?'battery':'stage';
@@ -457,7 +462,7 @@ function renderConditions(){
   $('phCard').hidden=!phStation(state.node);
   $('phValue').textContent=value(state.phLatest?ph(state.phLatest):null,2);
   $('phTime').textContent=state.phError?'pH feed temporarily unavailable':state.phLatest?'Received '+date(state.phLatest.observed_at):'Awaiting first pH reading';
-  document.querySelectorAll('[data-metric]').forEach(b=>{b.hidden=(airMetrics.includes(b.dataset.metric)&&!moab())||(b.dataset.metric==='ph'&&!phStation(state.node))||(b.dataset.metric==='flow'&&!station.flow)||(b.dataset.metric==='stage'&&(temperatureOnly||radioOnly))||(b.dataset.metric==='temp'&&(state.node===1695962694||radioOnly))||(b.dataset.metric==='elevation'&&!groundwater);b.setAttribute('aria-pressed',String(b.dataset.metric===state.metric));if(b.dataset.metric==='temp')b.textContent=temperatureOnly?'Air temperature':groundwater?'Groundwater temperature':'Water temperature';if(b.dataset.metric==='stage')b.textContent=groundwater?'Water depth above logger':'Creek stage';});
+  document.querySelectorAll('[data-metric]').forEach(b=>{b.hidden=(publicMoab()&&b.dataset.metric==='battery')||(airMetrics.includes(b.dataset.metric)&&!moab())||(b.dataset.metric==='ph'&&!phStation(state.node))||(b.dataset.metric==='flow'&&!station.flow)||(b.dataset.metric==='stage'&&(temperatureOnly||radioOnly))||(b.dataset.metric==='temp'&&(state.node===1695962694||radioOnly))||(b.dataset.metric==='elevation'&&!groundwater);b.setAttribute('aria-pressed',String(b.dataset.metric===state.metric));if(b.dataset.metric==='temp')b.textContent=temperatureOnly?'Air temperature':groundwater?'Groundwater temperature':'Water temperature';if(b.dataset.metric==='stage')b.textContent=groundwater?'Water depth above logger':'Creek stage';});
   metrics.stage.label=groundwater?'Water depth above logger':'Creek stage';metrics.temp.label=temperatureOnly?'Air temperature':groundwater?'Groundwater temperature':'Water temperature';
 }
 function selectStation(){
@@ -665,6 +670,7 @@ $('export').addEventListener('click',()=>{
    The server enforces privacy for all telemetry and history endpoints. */
 const PS_STATIONS=[647393146,2650172798,4241345683,1252758033,3044869407,3943979587];
 function syncOwnerStations(unlocked){
+ ownerUnlocked=unlocked;
  const select=$('stationSelect');
  let group=$('psStationGroup');
  if(unlocked&&!group){
