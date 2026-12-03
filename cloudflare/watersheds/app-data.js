@@ -2,38 +2,42 @@ import {rateReadings} from '../../lib/watershed-rating.js';
 import {PRIVATE_STATION_IDS} from '../../lib/private-station-policy.js';
 import {ApiError,all,first,parse,decodeReading,placeholders,number} from './app-common.js';
 export const privateStation=id=>PRIVATE_STATION_IDS.includes(Number(id));
+export const publicAirStation=id=>Number(id)===2740603892;
+const publicAirPredicate="(o.node_num<>2740603892 OR (o.telemetry_type='air_quality' AND json_extract(o.metrics,'$.source')='heltec_wired'))";
+const publicAirReading=r=>{const metrics={source:'heltec_wired'};for(const key of ['relative_humidity','pm1_ug_m3','pm25_ug_m3','pm10_ug_m3'])if(typeof r.metrics?.[key]==='number'&&Number.isFinite(r.metrics[key]))metrics[key]=r.metrics[key];return {id:r.id,node_num:r.node_num,station_name:'Moab',observed_at:r.observed_at,received_at:r.received_at,telemetry_type:'air_quality',temperature_c:r.temperature_c,metrics,radio:{}};};
 const TYPES=['environment','device','mx2001','mx2501','water_distance','soil','rock_test','rugged_troll','air_quality'];
-export async function stations(db,includePrivate=false){
+export async function stations(db,includePrivate=false,includePublicAir=false){
  return (await all(db,'SELECT node_num,station_name,waterbody,station_type,rating_curve FROM creek_stations WHERE enabled=1 ORDER BY station_name'))
-  .filter(s=>includePrivate||!privateStation(s.node_num)).map(s=>({...s,rating_curve:s.rating_curve?parse(s.rating_curve):null}));
+  .filter(s=>includePrivate||!privateStation(s.node_num)||(includePublicAir&&publicAirStation(s.node_num))).map(s=>!includePrivate&&publicAirStation(s.node_num)?{node_num:s.node_num,station_name:'Moab',waterbody:'Moab',station_type:'air',rating_curve:null}:({...s,rating_curve:s.rating_curve?parse(s.rating_curve):null}));
 }
 export async function readData(db,hours=168,includePrivate=false,node=null){
- const list=await stations(db,includePrivate),ids=list.map(s=>s.node_num);
+ const list=await stations(db,includePrivate,true),ids=list.map(s=>s.node_num);
  if(node!==null&&!list.some(s=>s.node_num===node))throw new ApiError(privateStation(node)?'Private station login required':'Station unavailable',privateStation(node)?403:404);
  if(!ids.length)return {stations:[],readings:[],latest:[],recent:[],sensor_events:[],rating_measurements:[],cc01_polling:null,sample_interval_hours:null};
  const historyIds=node===null?ids:[node],bucket=hours>=8760?86400:hours>=2160?21600:hours>=1440?7200:0;
  const cutoff=new Date(Date.now()-Math.min(hours,1000000)*3600000).toISOString();
  const fields='o.source_id AS id,o.node_num,s.station_name,o.observed_at,o.received_at,o.telemetry_type,o.temperature_c,o.metrics,o.radio';
- const filter=`o.node_num IN (${placeholders(historyIds)})`;
+ const safeFilter=includePrivate?'':' AND '+publicAirPredicate;
+ const filter=`o.node_num IN (${placeholders(historyIds)})${safeFilter}`;
  const historySql=bucket?`WITH ranked AS(SELECT o.*,ROW_NUMBER() OVER(PARTITION BY o.node_num,o.telemetry_type,CAST(unixepoch(o.observed_at)/? AS INTEGER) ORDER BY o.observed_at DESC,o.source_id DESC) AS rank FROM creek_observations o WHERE ${filter} AND o.observed_at>=?) SELECT ${fields} FROM ranked o JOIN creek_stations s USING(node_num) WHERE rank=1 ORDER BY o.observed_at DESC LIMIT 12000`:
   `SELECT ${fields} FROM creek_observations o JOIN creek_stations s USING(node_num) WHERE ${filter} AND o.observed_at>=? ORDER BY o.observed_at DESC LIMIT 25000`;
  // Indexed per-station/type seeks avoid rescanning the complete archive on refresh.
- const latestSql=`WITH types(type) AS(SELECT value FROM json_each(?)) SELECT ${fields} FROM creek_stations s CROSS JOIN types t JOIN creek_observations o ON o.source_id=(SELECT x.source_id FROM creek_observations x WHERE x.node_num=s.node_num AND x.telemetry_type=t.type ORDER BY x.observed_at DESC,x.source_id DESC LIMIT 1) WHERE s.node_num IN (${placeholders(ids)}) ORDER BY o.node_num,o.telemetry_type`;
+ const latestSql=`WITH types(type) AS(SELECT value FROM json_each(?)) SELECT ${fields} FROM creek_stations s CROSS JOIN types t JOIN creek_observations o ON o.source_id=(SELECT x.source_id FROM creek_observations x WHERE x.node_num=s.node_num AND x.telemetry_type=t.type ORDER BY x.observed_at DESC,x.source_id DESC LIMIT 1) WHERE s.node_num IN (${placeholders(ids)})${safeFilter} ORDER BY o.node_num,o.telemetry_type`;
  const [history,latest,recent,measurements,events,controls,archived]=await Promise.all([
   all(db,historySql,...(bucket?[bucket,...historyIds,cutoff]:[...historyIds,cutoff])),
   all(db,latestSql,JSON.stringify(TYPES),...ids),
-  all(db,`SELECT ${fields} FROM creek_observations o JOIN creek_stations s USING(node_num) WHERE o.node_num IN (${placeholders(ids)}) AND o.observed_at>=? ORDER BY o.observed_at DESC LIMIT 1500`,...ids,new Date(Date.now()-86400000).toISOString()),
+  all(db,`SELECT ${fields} FROM creek_observations o JOIN creek_stations s USING(node_num) WHERE o.node_num IN (${placeholders(ids)})${safeFilter} AND o.observed_at>=? ORDER BY o.observed_at DESC LIMIT 1500`,...ids,new Date(Date.now()-86400000).toISOString()),
   all(db,`SELECT p.* FROM creek_rating_measurements p WHERE p.node_num IN (${placeholders(ids)}) AND NOT(p.node_num=1949224949 AND p.entry_key LIKE 'pack-v6-%') ORDER BY p.node_num,p.stage_ft,p.point_id`,...ids),
   all(db,"SELECT * FROM cc01_sensor_events WHERE node_num=1695962694 ORDER BY received_at DESC,id DESC LIMIT 100"),
   first(db,'SELECT water_enabled,hobo_enabled,applied_water_enabled,applied_hobo_enabled,applied_at FROM cc01_gateway_control WHERE id=1'),
   all(db,`SELECT * FROM archived_rating_points WHERE node_num IN (${placeholders(ids)}) ORDER BY node_num,stage_ft`,...ids)
  ]);
  const curves=list.filter(s=>s.rating_curve?.active===true).map(s=>({...s.rating_curve,node_num:s.node_num}));
- const rate=rows=>rateReadings(rows.map(decodeReading).filter(r=>r.node_num!==1252758033||Date.parse(r.observed_at)>=Date.parse('2026-10-29T00:00:00Z')),curves);
+ const rate=rows=>rateReadings(rows.map(decodeReading).filter(r=>r.node_num!==1252758033||Date.parse(r.observed_at)>=Date.parse('2026-10-29T00:00:00Z')),curves).map(r=>!includePrivate&&publicAirStation(r.node_num)?publicAirReading(r):r);
  const seen=new Set(),sensor_events=events.filter(e=>{if(seen.has(e.sensor))return false;seen.add(e.sensor);return true;});
  const cc01_polling=controls?Object.fromEntries(Object.entries(controls).map(([k,v])=>[k,k.endsWith('_enabled')&&v!==null?Boolean(v):v])):null;
  return {stations:list.map(s=>({...s,rating_curve:s.rating_curve?.active===true?s.rating_curve:null})),readings:rate(history),latest:rate(latest),recent:rate(recent),
-  rating_measurements:[...measurements.map(m=>({...m,included_in_rating:Boolean(m.included_in_rating)})),...archived.filter(p=>!measurements.some(m=>m.node_num===p.node_num&&m.stage_ft===p.stage_ft)).map(p=>({...p,point_id:`archive-${p.node_num}-${p.curve_version}-${p.stage_ft}`,discharge_cfs:p.final_discharge_cfs,point_quality:p.point_type,included_in_rating:Boolean(p.included),rating_curve_version:p.curve_version}))],sensor_events,cc01_polling,sample_interval_hours:bucket?bucket/3600:null};
+  rating_measurements:[...measurements.filter(m=>includePrivate||!publicAirStation(m.node_num)).map(m=>({...m,included_in_rating:Boolean(m.included_in_rating)})),...archived.filter(p=>(includePrivate||!publicAirStation(p.node_num))&&!measurements.some(m=>m.node_num===p.node_num&&m.stage_ft===p.stage_ft)).map(p=>({...p,point_id:`archive-${p.node_num}-${p.curve_version}-${p.stage_ft}`,discharge_cfs:p.final_discharge_cfs,point_quality:p.point_type,included_in_rating:Boolean(p.included),rating_curve_version:p.curve_version}))],sensor_events,cc01_polling,sample_interval_hours:bucket?bucket/3600:null};
 }
 export async function waterQuality(db){
  const [sites,parameters,samples]=await Promise.all([
