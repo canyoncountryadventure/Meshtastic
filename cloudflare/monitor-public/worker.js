@@ -1,4 +1,4 @@
-const ADMIN='https://cces-monitor.raspy-lake-a7f4.workers.dev/';
+const ADMIN='https://monitor.canyoncountryecological.com/';
 const UPSTREAM='https://cces-watersheds.raspy-lake-a7f4.workers.dev';
 const PREFIX='/watershed-app';
 const PUBLIC_IDS=new Set([1949224949,1695962694,1683604927,2004386937,2425602407,1222051909,1577197109]);
