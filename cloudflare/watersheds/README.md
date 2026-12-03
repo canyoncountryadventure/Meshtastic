@@ -6,7 +6,7 @@ Production ingestion, monitoring, owner administration, public subscriptions, al
 
 The [branded watershed workspace](https://watersheds.canyoncountryecological.com/) opens the original watershed dashboard directly, with its station dropdown, independent instrument readings, graphs, time ranges, historical measurements, calibration tables, CSV export and mesh routes. The current values share one station card with internal metric sections; every value, timestamp, trend, warning and source note remains available. Metrics use up to three columns on desktop and two on phones; the graph and subsequent sections are unchanged. It preserves station/range selection across tab visits and does not render the unrelated unassigned DYP sensor panel. Its overview and pH chart now read D1. The former Neon overview connection and external dashboard shortcut were removed. See [portal source and deployment](../monitor/README.md).
 
-The [native application](https://cces-watersheds.raspy-lake-a7f4.workers.dev/) and [health endpoint](https://cces-watersheds.raspy-lake-a7f4.workers.dev/health) remain the service origin. Public data excludes all private stations, including Moab. The branded workspace retains Cloudflare Access and restricts watershed details to its existing administrator.
+The [native application](https://cces-watersheds.raspy-lake-a7f4.workers.dev/) and [health endpoint](https://cces-watersheds.raspy-lake-a7f4.workers.dev/health) remain the service origin. Public data excludes private stations, except for the explicitly approved Moab wired-air observation feed. The branded workspace retains Cloudflare Access and restricts watershed details to its existing administrator.
 
 ## Resources
 
@@ -71,7 +71,7 @@ The separate [restricted hourly Neon export](../paul-share/README.md) is active 
 
 ## Moab wired air sensors — December 2, 2026
 
-Moab now displays the Heltec V20 wired AHT20 air temperature in °F, relative humidity in %, and PMS5003 atmospheric PM1, PM2.5 and PM10 in µg/m³. Each value has its observation time; charts, recent measurements and CSV exports include the new fields. The current temperature never falls back to the retired HOBO. Historical HOBO temperature remains labeled separately and chart lines never join the two sensors. Moab remains private.
+Moab now displays the Heltec V20 wired AHT20 air temperature in °F, relative humidity in %, and PMS5003 atmospheric PM1, PM2.5 and PM10 in µg/m³. Each value has its observation time; charts, recent measurements and CSV exports include the new fields. The current temperature never falls back to the retired HOBO. Historical HOBO temperature remains labeled separately and chart lines never join the two sensors. Moab's wired air observations are now public; other Moab telemetry remains private.
 
 The existing firmware emits `type: air_quality`, `source: heltec_wired`, `temperature_c`, `relative_humidity`, and `pm1_ug_m3` / `pm25_ug_m3` / `pm10_ug_m3`. Native ingest validates complete PMS or AHT groups independently, preserving genuine zeros and partially available instruments. Celsius is retained in storage and converted only for display/export. No firmware change is needed. Send `AQ AUTO 5` to Heltec Hub to save a five-minute upload interval; `AQ AUTO OFF` stops uploads. `AQ READ` only returns a DM reading and does not itself store an observation.
 
@@ -80,3 +80,7 @@ Verification: 29 native application, ingest, Moab frontend and authenticated das
 ### Moab particulate screening indicators
 
 The private Moab station now shows green/yellow/orange/red/purple/maroon PM2.5 and PM10 indicators against the [EPA AQI concentration breakpoints](https://aqs.epa.gov/aqsweb/documents/codetables/aqi_breakpoints.html) (40 CFR 58 Appendix G, 2024 revision). Each card includes an expandable full reference scale in µg/m³. PM1 uses the same concentration bands as PM2.5 for an explicitly non-regulatory local screening proxy; its labels are Low, Moderate, Elevated, High, Very high and Extreme. No official PM1 AQI is claimed. These are comparisons of the latest sensor snapshot, not official 24-hour AQI or NowCast values. Missing or invalid measurements and readings older than two hours are neutral gray. The recorded concentration, timestamps, upload intervals and private-station rules are unchanged. This is a frontend-only change and needs no firmware update.
+
+## Moab public air monitoring — December 2, 2026
+
+The public dashboard now includes Moab under Water and Environmental Sensors. Native public reads expose only wired AHT20 temperature and humidity and PMS5003 PM1, PM2.5 and PM10 concentrations, including timestamps and the PM screening indicators. The public relay independently filters Moab to `air_quality` with `source: heltec_wired`; other Moab observations, historical HOBO data, radio metadata, particle-count diagnostics and private station data remain restricted. Owner access is unchanged. The shared private station policy remains intact for subscriptions and other applications; public email subscription eligibility is unchanged. No firmware, ingest, alert configuration or sensor interval changes were made.
