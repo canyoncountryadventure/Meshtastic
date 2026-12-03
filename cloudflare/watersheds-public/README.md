@@ -27,3 +27,7 @@ The three email records shown in Hostinger were copied and verified in Cloudflar
 The pending zone's scanned parking A record and www CNAME were replaced by Cloudflare-managed Worker hostname records. The original Hostinger DNS records were not modified. Preserve the email records and keep the private dashboard's authentication and addresses unchanged.
 
 After propagation, verify zone activation, valid TLS, dashboard data, private-station denial and rejection of writes at both custom addresses. No extra email has been sent during this setup.
+
+## Private domain separation
+
+`monitor.canyoncountryecological.com`, `watersheds.canyoncountryecological.com`, `castlevalley.canyoncountryecological.com` and `fishlake.canyoncountryecological.com` all target the private `cces-monitor` Worker and retain Cloudflare Access. Only the public viewing entry point uses the SE Utah domain. `PUBLIC_ORIGIN` in `worker.js` is an internal request URL passed through the `PUBLIC_PORTAL` service binding; it is not an external fetch or browser redirect and does not select the private Worker by DNS. Public Pack Creek data was verified in the browser after reassignment.
