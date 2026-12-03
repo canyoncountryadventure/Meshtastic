@@ -68,3 +68,11 @@ The existing paid Workers plan and $5 monthly budget target remain. No R2 or ext
 ## Downstream hourly export
 
 The separate [restricted hourly Neon export](../paul-share/README.md) is active and its first scheduled run was verified on December 2 at 1:00 PM MST. Preserve this Worker, its limited database role and `paul_share` schema while the external connection is needed. It shares only the explicitly approved station/measurement fields and enforces the Mill Creek time exclusion. Neon remains a downstream copy; it is not required for native ingestion, alert processing or KV recovery.
+
+## Moab wired air sensors — December 2, 2026
+
+Moab now displays the Heltec V20 wired AHT20 air temperature in °F, relative humidity in %, and PMS5003 atmospheric PM1, PM2.5 and PM10 in µg/m³. Each value has its observation time; charts, recent measurements and CSV exports include the new fields. The current temperature never falls back to the retired HOBO. Historical HOBO temperature remains labeled separately and chart lines never join the two sensors. Moab remains private.
+
+The existing firmware emits `type: air_quality`, `source: heltec_wired`, `temperature_c`, `relative_humidity`, and `pm1_ug_m3` / `pm25_ug_m3` / `pm10_ug_m3`. Native ingest validates complete PMS or AHT groups independently, preserving genuine zeros and partially available instruments. Celsius is retained in storage and converted only for display/export. No firmware change is needed. Send `AQ AUTO 5` to Heltec Hub to save a five-minute upload interval; `AQ AUTO OFF` stops uploads. `AQ READ` only returns a DM reading and does not itself store an observation.
+
+Verification: 29 native application, ingest, Moab frontend and authenticated dashboard tests passed, including source isolation, zero preservation, duplicate retries and public privacy. Run `node --test cloudflare/watersheds/air-quality.test.mjs cloudflare/watersheds/native.test.mjs cloudflare/watersheds/app.test.mjs cloudflare/monitor/watershed-dashboard.test.mjs`. Production service health and scheduled alert processing were healthy after deployment. Initial wired measurements remain pending until automatic AQ uploads are enabled on the Heltec.
