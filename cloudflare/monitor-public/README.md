@@ -1,9 +1,9 @@
-# Public watershed portal
+# Public watershed gateway
 
-`worker.js` is a source snapshot of the live `cces-monitor-public` Worker taken during the December 2 platform audit. No live code or settings changed during the snapshot.
+`worker.js` deploys as `cces-monitor-public` and retains its `WATERSHEDS` service binding to `cces-watersheds`. It exposes only the read-only public watershed application, filters station IDs, rejects writes, and never forwards visitor cookies or credentials to the native service.
 
-This Worker serves `monitor.canyoncountryecological.com` and `watersheds.canyoncountryecological.com`. It is required even though its workers.dev and preview endpoints are disabled. Preserve its `WATERSHEDS` service binding to `cces-watersheds` and its two custom domains.
+It is now an internal service dependency of the neutral `se-utah-watersheds` public entry point. The public entry point uses `seutwatersheds.pro` and `www.seutwatersheds.pro`, pending DNS activation; its workers.dev alternate remains available. Preserve both Workers and their service bindings.
 
-It exposes only the read-only public watershed application, filters station IDs, rejects writes, and never forwards visitor cookies or credentials to the native service. The Sign in link points to the separate private `cces-monitor` Worker, whose workers.dev domain, Castle Valley domain and Fishlake domain are covered by the existing Cloudflare Access application. No Access policies were changed by the audit.
+By the user's December 2 instruction, `monitor.canyoncountryecological.com` and `watersheds.canyoncountryecological.com` now point to the private `cces-monitor` application and are covered by its existing Cloudflare Access policy. They no longer point to this public gateway. The retained Sign in target in this gateway is `https://monitor.canyoncountryecological.com/`, with no workers.dev address in that browser link.
 
-The audit confirmed public pages, assets and Pack Creek data return HTTP 200; private Moab requests and administrative GET requests return HTTP 403; public POST requests return HTTP 405. Private portal URLs redirect to Cloudflare Access sign-in. This snapshot provides a reproducible deployment source for the previously dashboard-managed public Worker. Its trailing newline is normalized.
+The neutral public entry point strips sign-in links and business chrome. Browser verification after restoring the private custom domains confirmed public Pack Creek measurements still load. Domain reassignment does not change service-binding invocation of this gateway.
