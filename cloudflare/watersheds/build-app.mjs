@@ -16,8 +16,7 @@ for(const [directory,prefix]of [[resolve(root,'watersheds'),''],[root,'']]){
   const bytes=await readFile(resolve(directory,file.name)),type=types[extname(file.name)],textual=/text|javascript|json|svg/.test(type);
   let body=textual?bytes.toString('utf8'):bytes.toString('base64');
   if(textual)body=body.replaceAll('https://seutahwatersheds.vercel.app/','/').replace('<script defer src="/_vercel/insights/script.js"></script>','');
-  if(directory!==root&&file.name==='index.html')body=body.replace(/<option value="2740603892">Moab<\/option>/g,'');
-  if(file.name==='watershed-sensors-20261130-mx2001-flow-v6.js')body=body.replace(/const PS_STATIONS=\[[^\]]*\];/,'const PS_STATIONS='+JSON.stringify(PRIVATE_STATION_IDS)+';');
+  if(file.name==='watershed-sensors-20261130-mx2001-flow-v6.js')body=body.replace(/const PS_STATIONS=\[[^\]]*\];/,'const PS_STATIONS='+JSON.stringify(PRIVATE_STATION_IDS.filter(id=>id!==2740603892))+';');
   assets[key]={body,type,...(!textual?{base64:true}:{})};
  }
 }
