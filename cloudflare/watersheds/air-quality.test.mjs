@@ -7,16 +7,35 @@ import {normalizePackets,storeNativePackets} from './native.js';
 import {readData} from './app-data.js';
 const packet={from:2740603892,type:'air_quality',packet_id:123,timestamp:Math.floor(Date.now()/1000),payload:{source:'heltec_wired',temperature_c:0,relative_humidity:0,pm1_ug_m3:0,pm25_ug_m3:18,pm10_ug_m3:19}};
 test('wired air quality retains independent type, zero values, retry identity and scoped public visibility',async()=>{
- const {db}=database(),{rows}=await normalizePackets(packet);
+ const {db,sqlite}=database(),{rows}=await normalizePackets(packet);
  assert.equal((await storeNativePackets(db,rows)).length,1);
  assert.equal((await storeNativePackets(db,rows)).length,0);
  const privateData=await readData(db,12,true,2740603892),r=privateData.latest[0];
- assert.equal(r.telemetry_type,'air_quality');assert.equal(r.temperature_c,0);
+ assert.equal(r.telemetry_type,'air_quality');assert.equal(r.temperature_c,-4.6);
+ assert.equal(r.temperature_raw_c,0);assert.equal(r.temperature_offset_c,-4.6);
+ for(const series of [privateData.readings,privateData.recent])assert.equal(series.find(x=>x.id===r.id).temperature_c,-4.6);
+ const stored=sqlite.prepare("SELECT temperature_c,metrics FROM creek_observations WHERE telemetry_type='air_quality'").get();
+ assert.equal(stored.temperature_c,0);assert.equal(JSON.parse(stored.metrics).temperature_c,0);
+ assert.equal(r.metrics.temperature_c,-4.6);
  assert.equal(r.metrics.pm1_ug_m3,0);assert.equal(r.metrics.relative_humidity,0);
  assert.equal(r.metrics.pm25_ug_m3,18);assert.equal(r.metrics.pm10_ug_m3,19);
- const publicData=await readData(db,12,false,2740603892),published=publicData.latest.find(r=>r.node_num===2740603892);assert.equal(published.metrics.pm1_ug_m3,0);assert.equal(published.metrics.relative_humidity,0);assert.deepEqual(published.radio,{});assert.deepEqual(Object.keys(published.metrics).sort(),['pm10_ug_m3','pm1_ug_m3','pm25_ug_m3','relative_humidity','source'].sort());
+ const publicData=await readData(db,12,false,2740603892),published=publicData.latest.find(r=>r.node_num===2740603892);assert.equal(published.temperature_c,-4.6);assert.equal(published.temperature_offset_c,-4.6);assert.equal(published.temperature_raw_c,undefined);assert.equal(published.metrics.pm1_ug_m3,0);assert.equal(published.metrics.relative_humidity,0);assert.deepEqual(published.radio,{});assert.deepEqual(Object.keys(published.metrics).sort(),['pm10_ug_m3','pm1_ug_m3','pm25_ug_m3','relative_humidity','source'].sort());
  for(const payload of [{source:'heltec_wired',pm1_ug_m3:0,pm25_ug_m3:0,pm10_ug_m3:0},{source:'heltec_wired',temperature_c:10,relative_humidity:50}])assert.equal((await normalizePackets({...packet,payload})).rows.length,1);
  for(const change of [{from:1949224949},{payload:{...packet.payload,relative_humidity:101}},{payload:{...packet.payload,pm1_ug_m3:-1}},{payload:{...packet.payload,source:'heltec_ble'}},{payload:{source:'heltec_wired'}}])await assert.rejects(normalizePackets({...packet,...change}));
+});
+test('wired correction leaves HOBO, other stations and missing temperature unchanged',async()=>{
+ const {db,sqlite}=database(),stamp=new Date().toISOString();
+ const add=sqlite.prepare('INSERT INTO creek_observations(source_id,node_num,observed_at,received_at,telemetry_type,temperature_c,metrics) VALUES(?,?,?,?,?,?,?)');
+ add.run(8901,2740603892,stamp,stamp,'environment',8,'{"source":"heltec_ble"}');
+ add.run(8902,2740603892,stamp,stamp,'air_quality',null,'{"source":"heltec_wired","pm25_ug_m3":0}');
+ add.run(8903,1949224949,stamp,stamp,'air_quality',10,'{"source":"heltec_wired"}');
+ const internal=await readData(db,12,true);
+ for(const [id,expected] of [[8901,8],[8902,null],[8903,10]]){
+  const row=internal.latest.find(r=>r.id===id);
+  assert.equal(row.temperature_c,expected);assert.equal(row.temperature_offset_c,undefined);
+ }
+ const outside=await readData(db,12,false,2740603892);
+ assert.equal(outside.readings.some(r=>r.id===8901),false);
 });
 test('Moab current readings use wired source, charts separate HOBO history, and zero PM/humidity remain visible',()=>{
  const file=readFileSync(new URL('../../watersheds/watershed-sensors-20261130-mx2001-flow-v6.js',import.meta.url),'utf8');
