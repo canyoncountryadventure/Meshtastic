@@ -96,3 +96,9 @@ See [maintenance policy and rollback](../maintenance/README.md) and the [Decembe
 ## Mill Creek replacement radio — December 6, 2026
 
 The operator reassigned Spare RAK `!4aab9211` (`1252758033`) to Mill Creek / Power Dam, using RAK V12 with MX2001 + MX2501 and ultrasonic disabled. The current dashboard, public station policy, pH ingest/read whitelist, notifications and DM controls use the replacement node. Existing Mill Creek rating coefficients and accepted calibration points are retained. The retired node `!6459c5bf` (`1683604927`) and its measurements remain archived in D1; no observations are deleted or reassigned. Earlier Spare RAK observations are excluded from the new station view using a December 6, 5:00 PM MST (`2026-12-07T00:00:00Z`) display boundary. Publication does not prove a logger BLE connection or delivery of new water readings.
+
+### Public and private radio visibility (December 7)
+
+The replacement RAK remains **Mill Creek** on both watershed dashboards. **Old Mill Creek** remains disabled for ingestion, and is selectable only by the owner for historical observations. **Mom's Radio** (formerly Mini Me) is also owner-only. The authenticated private-station endpoint supplies their labels; neither radio is part of the public selector or telemetry API.
+
+**DYP 1** and **DYP 2** appear in both watershed dashboards. Bind `DYP_TELEMETRY` to the existing monitor D1 database when deploying this application. The dashboard reads only these two nodes' raw distance, validity, battery estimate, and voltage from that database; it does not reroute ingestion, expose packet payloads, or report the test distance as stream stage or discharge. No historical data are copied or deleted.

@@ -45,6 +45,6 @@ test('replacement accepts both HOBO types and exposes only post-deployment readi
 test('frontend maps replacement to MX2001/pH water station rather than spare relay',()=>{
  const source=readFileSync(new URL('../../watersheds/watershed-sensors-20261130-mx2001-flow-v6.js',import.meta.url),'utf8');
  const sites=vm.runInNewContext('('+source.match(/const SITES=(\{.*\});/)[1]+')');
- assert.equal(sites[node].name,'Mill Creek');assert.equal(sites[node].mxOnly,true);assert.equal(sites[node].flow,true);assert.equal(sites[node].radioOnly,undefined);assert.equal(sites[old],undefined);
+ assert.equal(sites[node].name,'Mill Creek');assert.equal(sites[node].mxOnly,true);assert.equal(sites[node].flow,true);assert.equal(sites[node].radioOnly,undefined);assert.equal(sites[old].name,'');assert(PRIVATE_STATION_IDS.includes(old));
  assert.match(source,/phStation=node=>\[1949224949,1252758033\]/);
 });

@@ -5,7 +5,7 @@ import {json,ApiError,all,first,run,sameOrigin,now} from './app-common.js';
 import {owner,hash,OWNER_COOKIE} from './app-auth.js';
 import {admin} from './app-admin.js';
 import {publicSubscriptions} from './app-public.js';
-import {readData,waterQuality,phHistory,ratingCatalog,privateStation,publicAirStation} from './app-data.js';
+import {readData,waterQuality,phHistory,ratingCatalog,privateStation,publicAirStation,privateStationLabels} from './app-data.js';
 import {processAlerts} from './app-alerts.js';
 import {saveBackup,replayBackups} from './app-backup.js';
 import {adapt} from './app-adapter.js';
@@ -65,7 +65,8 @@ export async function appFetch(request,env,ctx={waitUntil(){}}){
    if(path==='/api/system-admin-auth'||path==='/api/watershed-alerts'||path==='/api/alerts')return await admin(request,env,body);
    if(path==='/api/private-stations'){
     if(request.method!=='GET')throw new ApiError('Owner sign-in is managed in System Administration',405);
-    return json({ok:true,authenticated:await owner(request,env)});
+    const authenticated=await owner(request,env);
+    return json(authenticated?{ok:true,authenticated,stations:await privateStationLabels(env.DB)}:{ok:true,authenticated});
    }
    if(path==='/api/watershed-public')return await publicSubscriptions(request,env,body);
    if(path==='/api/qaqc')return await adapt(qaqc,request,env,body);
@@ -76,7 +77,7 @@ export async function appFetch(request,env,ctx={waitUntil(){}}){
     if(node!==null&&(!Number.isSafeInteger(node)||node<1||node>4294967295))throw new ApiError('Invalid station');
     if(node!==null&&privateStation(node)&&!publicAirStation(node)&&!includePrivate)throw new ApiError('Private station login required',403);
     const value=Number(url.searchParams.get('hours')||168),hours=[6,12,24,72,168,336,720,1440,2160,8760,1000000].includes(value)?value:path==='/api/readings'?Math.max(1,Math.min(8760,Math.trunc(value)||24)):168;
-    const data=await readData(env.DB,hours,includePrivate,node);
+    const data=await readData(env.DB,hours,includePrivate,node,env.DYP_TELEMETRY);
     if(path==='/api/readings'){
      const catalog=await ratingCatalog(env.DB,node,includePrivate),limit=Math.max(1,Math.min(10000,Number(url.searchParams.get('limit')||5000)));
      return json({ok:true,hours,node,bucket_minutes:Number(url.searchParams.get('bucket_minutes')||1),readings:data.readings.slice(0,limit),rating_curves:catalog.curves,rating_curve_points:catalog.points});
