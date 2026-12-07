@@ -1,7 +1,8 @@
 import {rateReadings} from '../../lib/watershed-rating.js';
 import {PRIVATE_STATION_IDS,currentStationReading,MILL_CREEK_CUTOVER_AT,CASTLE_VALLEY_REPURPOSE_AT} from '../../lib/private-station-policy.js';
 import {ApiError,all,first,parse,decodeReading,placeholders,number} from './app-common.js';
-export const privateStation=id=>PRIVATE_STATION_IDS.includes(Number(id));
+const CASTLE_VALLEY_3=647393146, CASTLE_VALLEY_3_PUBLIC_AT='2026-12-07T16:13:14Z';
+export const privateStation=id=>Number(id)!==CASTLE_VALLEY_3&&PRIVATE_STATION_IDS.includes(Number(id));
 export const publicAirStation=id=>Number(id)===2740603892;
 const publicAirPredicate="(o.node_num<>2740603892 OR (o.telemetry_type='air_quality' AND json_extract(o.metrics,'$.source')='heltec_wired'))";
 // Temporary read-time offset for the current Moab AHT20 installation, fitted against
@@ -15,7 +16,7 @@ const correctMoabWiredTemperature=r=>{
  return {...r,temperature_c,temperature_raw_c:r.temperature_c,temperature_offset_c:MOAB_WIRED_TEMPERATURE_OFFSET_C,metrics};
 };
 const publicAirReading=r=>{const metrics={source:'heltec_wired'};for(const key of ['relative_humidity','pm1_ug_m3','pm25_ug_m3','pm10_ug_m3'])if(typeof r.metrics?.[key]==='number'&&Number.isFinite(r.metrics[key]))metrics[key]=r.metrics[key];return {id:r.id,node_num:r.node_num,station_name:'Moab',observed_at:r.observed_at,received_at:r.received_at,telemetry_type:'air_quality',temperature_c:r.temperature_c,...(r.temperature_offset_c!==undefined?{temperature_offset_c:r.temperature_offset_c}:{}),metrics,radio:{}};};
-const STATION_LABELS=new Map([[4241345683,"Mom's Radio"],[1683604927,'Castle Valley 1']]);
+const STATION_LABELS=new Map([[4241345683,"Mom's Radio"],[1683604927,'Castle Valley 1'],[647393146,'Castle Valley 3']]);
 const DYP_STATIONS=[{node_num:1439303287,station_name:'Castle Valley 2'},{node_num:1668198402,station_name:'DYP 2'}].map(s=>({...s,waterbody:'',station_type:'distance',rating_curve:null}));
 export async function privateStationLabels(db){
  return (await stations(db,true)).filter(s=>privateStation(s.node_num)).map(({node_num,station_name})=>({node_num,station_name}));
@@ -69,7 +70,7 @@ export async function readData(db,hours=168,includePrivate=false,node=null,dypDb
   dypFeed(dypDb,node,cutoff,bucket)
  ]);
  const curves=list.filter(s=>s.rating_curve?.active===true).map(s=>({...s.rating_curve,node_num:s.node_num}));
- const rate=rows=>rateReadings(rows.map(decodeReading).filter(currentStationReading),curves).map(correctMoabWiredTemperature).map(r=>STATION_LABELS.has(Number(r.node_num))?{...r,station_name:STATION_LABELS.get(Number(r.node_num))}:r).map(r=>!includePrivate&&publicAirStation(r.node_num)?publicAirReading(r):r);
+ const rate=rows=>rateReadings(rows.map(decodeReading).filter(r=>currentStationReading(r)&&(Number(r.node_num)!==CASTLE_VALLEY_3||Date.parse(r.observed_at)>=Date.parse(CASTLE_VALLEY_3_PUBLIC_AT))),curves).map(correctMoabWiredTemperature).map(r=>STATION_LABELS.has(Number(r.node_num))?{...r,station_name:STATION_LABELS.get(Number(r.node_num))}:r).map(r=>!includePrivate&&publicAirStation(r.node_num)?publicAirReading(r):r);
  const seen=new Set(),sensor_events=events.filter(e=>{if(seen.has(e.sensor))return false;seen.add(e.sensor);return true;});
  const cc01_polling=controls?Object.fromEntries(Object.entries(controls).map(([k,v])=>[k,k.endsWith('_enabled')&&v!==null?Boolean(v):v])):null;
  return {stations:list.map(s=>({...s,rating_curve:s.rating_curve?.active===true?s.rating_curve:null})),readings:[...rate(history),...dyp.history].sort((a,b)=>b.observed_at.localeCompare(a.observed_at)),latest:[...rate(latest),...dyp.latest],recent:[...rate(recent),...dyp.recent],

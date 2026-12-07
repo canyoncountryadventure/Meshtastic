@@ -50,3 +50,22 @@ test('public and authenticated private inventories and readings are isolated',as
  for(const id of [MILL,OLD,DYP1,DYP2])assert(html.includes('<option value="'+id+'">'));
  for(const id of [MOM])assert(!html.includes('<option value="'+id+'">'));
 });
+test('Castle Valley 3 appears publicly without exposing pre-move Seed Relay 1 readings',async()=>{
+ const {env,sqlite}=database();
+ const id=647393146;
+ sqlite.prepare("INSERT OR IGNORE INTO creek_stations(node_num,station_name,station_type,enabled) VALUES(?,'Seed Relay 1','relay',1)").run(id);
+ const insert=sqlite.prepare("INSERT INTO creek_observations(source_id,node_num,station_name,observed_at,received_at,telemetry_type,metrics) VALUES(?,?,'Seed Relay 1',?,?,'device','{}')");
+ insert.run(991,id,'2026-12-07T16:12:59Z','2026-12-07T16:12:59Z');
+ insert.run(992,id,'2026-12-07T16:14:00Z','2026-12-07T16:14:00Z');
+ const cookie=(await ownerCookie(env)).split(';')[0];
+ for(const headers of [{},{Cookie:cookie}]){
+  const reply=await appFetch(new Request(env.APP_ORIGIN+rpath+'?node='+id+'&hours=8760',{headers}),env);
+  assert.equal(reply.status,200);
+  const data=await reply.json();
+  assert.equal(data.stations.find(s=>s.node_num===id).station_name,'Castle Valley 3');
+  assert.equal(data.latest.find(s=>s.node_num===id).station_name,'Castle Valley 3');
+  for(const key of ['readings','latest','recent'])assert(!data[key].some(s=>s.id===991));
+ }
+ const html=readFileSync(new URL('../../watersheds/index.html',import.meta.url),'utf8');
+ assert(html.includes('<option value="647393146">Castle Valley 3</option>'));
+});
