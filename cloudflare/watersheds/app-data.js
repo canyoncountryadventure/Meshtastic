@@ -1,5 +1,5 @@
 import {rateReadings} from '../../lib/watershed-rating.js';
-import {PRIVATE_STATION_IDS,currentStationReading,MILL_CREEK_CUTOVER_AT} from '../../lib/private-station-policy.js';
+import {PRIVATE_STATION_IDS,currentStationReading,MILL_CREEK_CUTOVER_AT,CASTLE_VALLEY_REPURPOSE_AT} from '../../lib/private-station-policy.js';
 import {ApiError,all,first,parse,decodeReading,placeholders,number} from './app-common.js';
 export const privateStation=id=>PRIVATE_STATION_IDS.includes(Number(id));
 export const publicAirStation=id=>Number(id)===2740603892;
@@ -15,11 +15,8 @@ const correctMoabWiredTemperature=r=>{
  return {...r,temperature_c,temperature_raw_c:r.temperature_c,temperature_offset_c:MOAB_WIRED_TEMPERATURE_OFFSET_C,metrics};
 };
 const publicAirReading=r=>{const metrics={source:'heltec_wired'};for(const key of ['relative_humidity','pm1_ug_m3','pm25_ug_m3','pm10_ug_m3'])if(typeof r.metrics?.[key]==='number'&&Number.isFinite(r.metrics[key]))metrics[key]=r.metrics[key];return {id:r.id,node_num:r.node_num,station_name:'Moab',observed_at:r.observed_at,received_at:r.received_at,telemetry_type:'air_quality',temperature_c:r.temperature_c,...(r.temperature_offset_c!==undefined?{temperature_offset_c:r.temperature_offset_c}:{}),metrics,radio:{}};};
-const PRIVATE_LABELS=new Map([[4241345683,"Mom's Radio"],[1683604927,'Castle Valley 1']]);
+const STATION_LABELS=new Map([[4241345683,"Mom's Radio"],[1683604927,'Castle Valley 1']]);
 const DYP_STATIONS=[{node_num:1439303287,station_name:'Castle Valley 2'},{node_num:1668198402,station_name:'DYP 2'}].map(s=>({...s,waterbody:'',station_type:'distance',rating_curve:null}));
-// The moved radio's old Power Dam measurements and rating stay archived in D1.
-const CASTLE_VALLEY_REPURPOSE_AT='2026-12-07T00:00:00Z';
-const currentCastleValley=r=>Number(r.node_num)!==1683604927||Date.parse(r.observed_at)>=Date.parse(CASTLE_VALLEY_REPURPOSE_AT);
 export async function privateStationLabels(db){
  return (await stations(db,true)).filter(s=>privateStation(s.node_num)).map(({node_num,station_name})=>({node_num,station_name}));
 }
@@ -45,8 +42,8 @@ async function dypFeed(db,node,cutoff,bucket){
 }
 const TYPES=['environment','device','mx2001','mx2501','water_distance','soil','rock_test','rugged_troll','air_quality'];
 export async function stations(db,includePrivate=false,includePublicAir=false){
- return (await all(db,'SELECT node_num,station_name,waterbody,station_type,rating_curve FROM creek_stations WHERE enabled=1 OR (?=1 AND node_num=1683604927) ORDER BY station_name',Number(includePrivate)))
-  .filter(s=>includePrivate||!privateStation(s.node_num)||(includePublicAir&&publicAirStation(s.node_num))).map(s=>!includePrivate&&publicAirStation(s.node_num)?{node_num:s.node_num,station_name:'Moab',waterbody:'Moab',station_type:'air',rating_curve:null}:({...s,station_name:PRIVATE_LABELS.get(Number(s.node_num))||s.station_name,rating_curve:Number(s.node_num)!==1683604927&&s.rating_curve?parse(s.rating_curve):null}));
+ return (await all(db,'SELECT node_num,station_name,waterbody,station_type,rating_curve FROM creek_stations WHERE enabled=1 ORDER BY station_name'))
+  .filter(s=>includePrivate||!privateStation(s.node_num)||(includePublicAir&&publicAirStation(s.node_num))).map(s=>!includePrivate&&publicAirStation(s.node_num)?{node_num:s.node_num,station_name:'Moab',waterbody:'Moab',station_type:'air',rating_curve:null}:({...s,station_name:STATION_LABELS.get(Number(s.node_num))||s.station_name,rating_curve:Number(s.node_num)!==1683604927&&s.rating_curve?parse(s.rating_curve):null}));
 }
 export async function readData(db,hours=168,includePrivate=false,node=null,dypDb=null){
  const main=await stations(db,includePrivate,true),list=dypDb?[...main,...DYP_STATIONS]:main,ids=main.map(s=>s.node_num);
@@ -65,14 +62,14 @@ export async function readData(db,hours=168,includePrivate=false,node=null,dypDb
   all(db,historySql,...(bucket?[bucket,...historyIds,cutoff]:[...historyIds,cutoff])),
   all(db,latestSql,JSON.stringify(TYPES),...ids),
   all(db,`SELECT ${fields} FROM creek_observations o JOIN creek_stations s USING(node_num) WHERE o.node_num IN (${placeholders(ids)})${safeFilter} AND o.observed_at>=? ORDER BY o.observed_at DESC LIMIT 1500`,...ids,new Date(Date.now()-86400000).toISOString()),
-  all(db,`SELECT p.* FROM creek_rating_measurements p WHERE p.node_num IN (${placeholders(ids)}) AND NOT(p.node_num=1949224949 AND p.entry_key LIKE 'pack-v6-%') ORDER BY p.node_num,p.stage_ft,p.point_id`,...ids),
+  all(db,`SELECT p.* FROM creek_rating_measurements p WHERE p.node_num IN (${placeholders(ids)}) AND p.node_num<>1683604927 AND NOT(p.node_num=1949224949 AND p.entry_key LIKE 'pack-v6-%') ORDER BY p.node_num,p.stage_ft,p.point_id`,...ids),
   all(db,"SELECT * FROM cc01_sensor_events WHERE node_num=1695962694 ORDER BY received_at DESC,id DESC LIMIT 100"),
   first(db,'SELECT water_enabled,hobo_enabled,applied_water_enabled,applied_hobo_enabled,applied_at FROM cc01_gateway_control WHERE id=1'),
-  all(db,`SELECT * FROM archived_rating_points WHERE node_num IN (${placeholders(ids)}) ORDER BY node_num,stage_ft`,...ids),
+  all(db,`SELECT * FROM archived_rating_points WHERE node_num IN (${placeholders(ids)}) AND node_num<>1683604927 ORDER BY node_num,stage_ft`,...ids),
   dypFeed(dypDb,node,cutoff,bucket)
  ]);
  const curves=list.filter(s=>s.rating_curve?.active===true).map(s=>({...s.rating_curve,node_num:s.node_num}));
- const rate=rows=>rateReadings(rows.map(decodeReading).filter(currentStationReading).filter(currentCastleValley),curves).map(correctMoabWiredTemperature).map(r=>PRIVATE_LABELS.has(Number(r.node_num))?{...r,station_name:PRIVATE_LABELS.get(Number(r.node_num))}:r).map(r=>!includePrivate&&publicAirStation(r.node_num)?publicAirReading(r):r);
+ const rate=rows=>rateReadings(rows.map(decodeReading).filter(currentStationReading),curves).map(correctMoabWiredTemperature).map(r=>STATION_LABELS.has(Number(r.node_num))?{...r,station_name:STATION_LABELS.get(Number(r.node_num))}:r).map(r=>!includePrivate&&publicAirStation(r.node_num)?publicAirReading(r):r);
  const seen=new Set(),sensor_events=events.filter(e=>{if(seen.has(e.sensor))return false;seen.add(e.sensor);return true;});
  const cc01_polling=controls?Object.fromEntries(Object.entries(controls).map(([k,v])=>[k,k.endsWith('_enabled')&&v!==null?Boolean(v):v])):null;
  return {stations:list.map(s=>({...s,rating_curve:s.rating_curve?.active===true?s.rating_curve:null})),readings:[...rate(history),...dyp.history].sort((a,b)=>b.observed_at.localeCompare(a.observed_at)),latest:[...rate(latest),...dyp.latest],recent:[...rate(recent),...dyp.recent],
@@ -86,8 +83,8 @@ export async function waterQuality(db){
  ]);return {sites,parameters,samples:samples.map(s=>({...s,measurements:parse(s.measurements)}))};
 }
 export async function phHistory(db,node,hours){
- if(![1949224949,1252758033].includes(node)||!Number.isInteger(hours)||hours<1||hours>8760)throw new ApiError('Invalid pH station or hours');
- const base="SELECT observed_at AS received_at,json_extract(metrics,'$.ph') AS ph FROM creek_observations WHERE node_num=? AND telemetry_type='mx2501' AND json_type(metrics,'$.ph') IN ('integer','real')"+(node===1252758033?" AND observed_at>='"+MILL_CREEK_CUTOVER_AT+"'":'');
+ if(![1949224949,1252758033,1683604927].includes(node)||!Number.isInteger(hours)||hours<1||hours>8760)throw new ApiError('Invalid pH station or hours');
+ const base="SELECT observed_at AS received_at,json_extract(metrics,'$.ph') AS ph FROM creek_observations WHERE node_num=? AND telemetry_type='mx2501' AND json_type(metrics,'$.ph') IN ('integer','real')"+([1252758033,1683604927].includes(node)?" AND observed_at>='"+(node===1683604927?CASTLE_VALLEY_REPURPOSE_AT:MILL_CREEK_CUTOVER_AT)+"'":'');
  const [rows,latest]=await Promise.all([all(db,base+' AND observed_at>=? ORDER BY observed_at DESC,source_id DESC LIMIT 20000',node,new Date(Date.now()-hours*3600000).toISOString()),first(db,base+' ORDER BY observed_at DESC,source_id DESC LIMIT 1',node)]);
  const safe=r=>r&&number(r.ph)!==null&&r.ph>=0&&r.ph<=14?{ph:r.ph,received_at:new Date(r.received_at).toISOString()}:null;
  return {latest:safe(latest),readings:rows.map(safe).filter(Boolean).reverse(),truncated:rows.length===20000};

@@ -12,7 +12,7 @@ test('public and authenticated private inventories and readings are isolated',as
  const now=new Date().toISOString();
  const insert=sqlite.prepare("INSERT INTO creek_observations(source_id,node_num,station_name,observed_at,received_at,telemetry_type,metrics) VALUES(?,?,?,?,?,'device','{\"voltage\":3.9}')");
  insert.run(1,MOM,'legacy mom',now,now);insert.run(2,OLD,'legacy mill',now,now);insert.run(3,MILL,'legacy spare',now,now);
- sqlite.prepare('UPDATE creek_stations SET enabled=0 WHERE node_num=?').run(OLD);
+ insert.run(4,OLD,'Power Dam archive','2026-11-30T00:00:00Z','2026-11-30T00:00:00Z');
  const dyp=new DatabaseSync(':memory:');
  dyp.exec("CREATE TABLE mesh_observations(id,node_num,received_at,distance_mm,distance_valid,raw_payload);CREATE TABLE mesh_device_telemetry(id,node_num,received_at,battery_percent,battery_voltage,raw_payload);");
  const t=now.slice(0,19).replace('T',' ');
@@ -22,10 +22,10 @@ test('public and authenticated private inventories and readings are isolated',as
  }
  env.DYP_TELEMETRY={prepare(sql){return {bind(...args){return {async all(){return {results:dyp.prepare(sql).all(...args)}},async first(){return dyp.prepare(sql).get(...args)||null}}}}}};
  const cookie=(await ownerCookie(env)).split(';')[0],req=(path,privateView=false)=>appFetch(new Request(env.APP_ORIGIN+path,{headers:privateView?{Cookie:cookie}:{}}),env);
- for(const id of [MOM,OLD]) assert.equal((await req(rpath+'?node='+id)).status,403);
+ for(const id of [MOM]) assert.equal((await req(rpath+'?node='+id)).status,403);
  const pub=await (await req(rpath)).json();
- for(const id of [MILL,DYP1,DYP2])assert(pub.stations.some(s=>s.node_num===id));
- for(const id of [MOM,OLD])for(const key of ['stations','readings','latest','recent'])assert(!pub[key].some(s=>s.node_num===id));
+ for(const id of [MILL,OLD,DYP1,DYP2])assert(pub.stations.some(s=>s.node_num===id));
+ for(const id of [MOM])for(const key of ['stations','readings','latest','recent'])assert(!pub[key].some(s=>s.node_num===id));
  assert.equal(pub.stations.find(s=>s.node_num===MILL).station_name,'Mill Creek');
  assert.equal(pub.stations.find(s=>s.node_num===DYP1).station_name,'Castle Valley 2');
  assert.equal(pub.stations.find(s=>s.node_num===DYP2).station_name,'DYP 2');
@@ -39,12 +39,14 @@ test('public and authenticated private inventories and readings are isolated',as
  assert.deepEqual(await (await req('/api/private-stations')).json(),{ok:true,authenticated:false});
  const own=await (await req('/api/private-stations',true)).json();
  assert(own.stations.some(s=>s.node_num===MOM&&s.station_name==="Mom's Radio"));
- assert(own.stations.some(s=>s.node_num===OLD&&s.station_name==='Castle Valley 1'));
+ assert(!own.stations.some(s=>s.node_num===OLD));
+ assert.equal(pub.stations.find(s=>s.node_num===OLD).station_name,'Castle Valley 1');
+ assert(!pub.readings.some(s=>s.id===4));
  for(const id of [MOM,OLD]){
   const res=await req(rpath+'?node='+id,true);assert.equal(res.status,200);
   const data=await res.json();assert(data.readings.some(r=>r.node_num===id));
  }
  const html=readFileSync(new URL('../../watersheds/index.html',import.meta.url),'utf8');
- for(const id of [MILL,DYP1,DYP2])assert(html.includes('<option value="'+id+'">'));
- for(const id of [MOM,OLD])assert(!html.includes('<option value="'+id+'">'));
+ for(const id of [MILL,OLD,DYP1,DYP2])assert(html.includes('<option value="'+id+'">'));
+ for(const id of [MOM])assert(!html.includes('<option value="'+id+'">'));
 });

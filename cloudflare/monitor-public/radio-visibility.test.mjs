@@ -1,13 +1,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import worker from './worker.js';
-const visible=[1252758033,1439303287,1668198402], privateIds=[1683604927,4241345683];
+const visible=[1252758033,1683604927,1439303287,1668198402], privateIds=[4241345683];
 const url='https://public.test/watershed-app/api/watershed-readings';
 const items=[...visible,...privateIds].map(node_num=>({node_num}));
 const env={WATERSHEDS:{fetch:async req=>{
  assert.equal(req.headers.get('cookie'),null);
  return new URL(req.url).pathname.endsWith('.js')
-  ? new Response('const SITES={1252758033:{name:"Mill Creek"},1683604927:{name:"Old Mill Creek"},4241345683:{name:"Private"},1439303287:{name:"DYP 1"},1668198402:{name:"DYP 2"}};', {headers:{'content-type':'application/javascript'}})
+  ? new Response('const SITES={1252758033:{name:"Mill Creek"},1683604927:{name:"Castle Valley 1"},4241345683:{name:"Private"},1439303287:{name:"DYP 1"},1668198402:{name:"DYP 2"}};', {headers:{'content-type':'application/javascript'}})
   : Response.json({stations:items,readings:items,latest:items,recent:items});
 }}};
 test('public gateway admits both DYPs and denies private radios for all telemetry views',async()=>{
