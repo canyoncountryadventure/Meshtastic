@@ -27,7 +27,7 @@ function v14ValidSlots(s) {
     const x=s[i];if(!x||!Number.isInteger(x.node)||!Number.isInteger(x.interval_minutes)||!Number.isInteger(x.mode))return false;
     if(x.node===0){if(x.interval_minutes!==0||x.mode!==0)return false;continue;}
     const m=mask(x.mode);
-    if((x.node===1683604927&&x.mode===5)||!m||!modes[x.node]||(modes[x.node]&m)!==m||(x.mode>=3&&x.node!==1949224949&&x.node!==1252758033&&x.node!==1683604927)||![15,30,45,60,180,360,720,1440].includes(x.interval_minutes))return false;
+    if(!m||!modes[x.node]||(modes[x.node]&m)!==m||(x.mode>=3&&![1949224949,1252758033,1683604927].includes(x.node))||![15,30,45,60,180,360,720,1440].includes(x.interval_minutes))return false;
     for(let j=0;j<i;j++)if(s[j].node===x.node&&(mask(s[j].mode)&m))return false;
   }
   return true;
@@ -214,13 +214,14 @@ export default {
         }
         const dm=d.auto_dm_state;
         if(dm&&typeof dm==="object"){
-          const allowed=new Set([1949224949,1695962694,1683604927,1252758033,2004386937,2425602407,3044869407,1577197109,647393146,2650172798,4241345683]);
+          const allowed=new Set([1949224949,1695962694,1252758033,1683604927,1439303287,2004386937,2425602407,3044869407,1577197109,647393146,2650172798,4241345683]);
           const cadence=new Set([15,30,45,60,360,720,1440]);
-          const knownTiming=(dm.schema===1&&Number(dm.minimum_missing_minutes)===60)||(dm.schema===2&&dm.trigger==="missed_tx"&&dm.clock_aligned===false);
-          const valid=knownTiming&&typeof dm.global_enabled==="boolean"&&
-            typeof dm.clock_synchronized==="boolean"&&Array.isArray(dm.watches)&&([11,12].includes(dm.watches.length))&&
+          const validTiming=(dm.schema===1&&Number(dm.minimum_missing_minutes)===60)||
+            (dm.schema===2&&dm.minimum_missing_minutes===null&&dm.trigger==="missed_tx"&&dm.clock_aligned===false);
+          const valid=validTiming&&typeof dm.global_enabled==="boolean"&&
+            typeof dm.clock_synchronized==="boolean"&&Array.isArray(dm.watches)&&[11,12,14].includes(dm.watches.length)&&
             Array.isArray(dm.configured_polls)&&dm.configured_polls.length<=4&&
-            dm.watches.every(w=>allowed.has(w.node)&&Number.isInteger(w.kind)&&w.kind>=0&&w.kind<=2&&
+            dm.watches.every(w=>allowed.has(w.node)&&Number.isInteger(w.kind)&&w.kind>=0&&w.kind<=3&&
               typeof w.enabled==="boolean"&&cadence.has(w.interval_minutes)&&typeof w.custom_interval==="boolean"&&
               (w.last_auto_age_seconds===null||(Number.isInteger(w.last_auto_age_seconds)&&w.last_auto_age_seconds>=0))&&
               (w.last_request_age_seconds===null||(Number.isInteger(w.last_request_age_seconds)&&w.last_request_age_seconds>=0)))&&

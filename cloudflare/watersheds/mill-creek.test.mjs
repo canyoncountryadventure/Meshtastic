@@ -6,8 +6,17 @@ import {database} from './test-db.mjs';
 import {appFetch} from './app.js';
 import {PRIVATE_STATION_IDS,filterPrivateTelemetry,MILL_CREEK_CUTOVER_AT} from '../../lib/private-station-policy.js';
 import {normalizePackets,storeNativePackets} from './native.js';
+import {v14ValidSlots} from './mesh-remote.js';
 const node=1252758033,old=1683604927;
 const migration=readFileSync(new URL('./mill-creek-replacement.sql',import.meta.url),'utf8');
+test('gateway schedule accepts each radio and sensor independently',()=>{
+ const off=()=>({node:0,interval_minutes:0,mode:0});
+ const slots=[{node,interval_minutes:60,mode:4},{node:old,interval_minutes:60,mode:3},{node:1439303287,interval_minutes:60,mode:1},off()];
+ assert(v14ValidSlots(slots));
+ slots[1].mode=5;assert(v14ValidSlots(slots));
+ slots[3]={node:old,interval_minutes:60,mode:4};assert(!v14ValidSlots(slots));
+ slots[1]=off();slots[3]=off();slots[2].mode=4;assert(!v14ValidSlots(slots));
+});
 test('radio replacement preserves historical rows, rating and calibration points and is repeatable',()=>{
  const {sqlite}=database();
  const curve=JSON.stringify({active:true,coefficient_a:2,exponent_b:2,stage_offset_ft:0,curve_version:2});

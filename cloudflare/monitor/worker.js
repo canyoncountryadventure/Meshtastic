@@ -345,6 +345,9 @@ function draw(){let alarm=0,offline=0,normal=0,shown=0;const wrap=$('#stations')
  if((siteFilter&&station.site_id!==siteFilter)||(q&&!(station.name+' '+(site?.name||'')+' '+(client?.name||'')).toLowerCase().includes(q)))continue;shown++;
  const card=el('article','card client-station-card'),top=el('div','cardtop');
  const light=el('span','station-light '+(active||down?'red':!live||invalid||links.some(m=>m.battery_percent!=null&&m.battery_percent<=20)?'yellow':'green'));light.title=status;light.setAttribute('aria-label',status);const name=el('div','station-name');name.append(light,el('h3','',station.name));top.append(name,el('span','pill'+(active?' bad':down||invalid?' warn':''),status));card.append(top);
+ const radio=links.map(m=>Number(m.node_num));const label=(station.name||'').toLowerCase();
+ const target=radio.includes(1252758033)||label.includes('mill creek')?'RAK4631 · RAK Water V12':radio.includes(1683604927)||label.includes('castle valley 1')?'Seeed XIAO nRF52840 · HOBO Safe V9':radio.includes(1439303287)||label.includes('castle valley 2')?'RAK4631 · RAK Water V12':radio.includes(1949224949)||label.includes('pack creek')?'RAK4631 · RAK Water V12':null;
+ if(target)card.append(el('small','client-card-source','Radio / firmware target: '+target+' · installed version unverified'));
  const values=readValues({measurements_json:station.latest_measurements}),items=[];
  if(profile){for(const c of profile.channels){if(links.length&&['distance_ft','stage_ft'].includes(c.key))continue;if(['ph','mx2501_temperature_f'].includes(c.key)&&/MX\\s*2501/i.test(profile.model||''))continue;if(values[c.key]!=null)items.push([c.label,formatChannel(c,values[c.key])])}if(station.latest_level!=null)items.push(['Level',waterFixed(station.latest_level)]);if(station.latest_battery!=null)items.push(['Battery',station.latest_battery]);if(profile.alarm_enabled)items.push(['Alarm',active?'Active':station.commissioned?'Clear':'Not reported']);}
  else if(!links.length&&!gauges.length){items.push(['Level',waterFixed(station.latest_level)],['Battery',station.latest_battery??'—'])}
@@ -417,12 +420,12 @@ $('#mesh-remote-ota').onsubmit=e=>{e.preventDefault();const f=e.currentTarget;co
 
 const dmWatched=[
  [1949224949,'Pack Creek','ultrasonic + MX2001 + MX2501'],[1695962694,'South Cottonwood (lost)','water'],
- [1252758033,'Mill Creek','MX2001 + MX2501'],[1683604927,'Castle Valley 1','MX2001 rescue'],[2004386937,'Matheson Groundwater','MX2001'],
+ [1252758033,'Mill Creek · RAK4631','MX2001 + MX2501'],[1683604927,'Castle Valley 1 · Seeed','MX2001 + MX2501'],[1439303287,'Castle Valley 2 · RAK4631','ultrasonic'],[2004386937,'Matheson Groundwater','MX2001'],
  [2425602407,'Cottonwood Relay','temperature'],[3044869407,'Hidden Valley','temperature'],
  [1577197109,'Fishlake Hightop','temperature'],[647393146,'Seed Relay 1','temperature'],
  [2650172798,'Thousand Lake Mountain','temperature'],[4241345683,"Mom's Radio",'temperature']
 ];
-const scheduledStations=[...dmWatched,[1439303287,'Castle Valley 2','ultrasonic']];
+const scheduledStations=dmWatched;
 let dmData=null;
 function dmTime(s){if(!s)return 'Never';const d=new Date(s.replace(' ','T')+'Z');return isNaN(d)?String(s):d.toLocaleString('en-US',{timeZone:'America/Denver',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}
 function dmTile(a,b){const x=el('div');x.append(el('small','',a),el('strong','',String(b)));return x}
@@ -451,6 +454,7 @@ function renderDm(){
   const node=el('td');node.append(el('strong','',name),el('small','',id+' · '+streams));
   const reported=el('td');
   reported.append(el('strong','',actual.length?(actual.some(x=>x.enabled)?'ON':'OFF')+' · '+[...new Set(actual.map(x=>x.interval_minutes))].join('/')+' min':'Not reported'));
+  if(actual.length)reported.append(el('small','',actual.map(x=>(x.kind===0?'WATER':x.kind===1?'MX2001':x.kind===3?'MX2501':'TEMP')+': '+(x.enabled?'ON':'OFF')).join(' · ')));
   if(actual.length&&!synced)reported.append(el('small','',fresh?'Policy may be pending':'Stale gateway report'));
   const requested=el('td','',rule?(rule.enabled?'ON':'OFF')+' · '+rule.interval_minutes+' min':'No Cloudflare override');
   const status=el('td'),select=el('select');for(const [v,label] of [['1','ON'],['0','OFF']]){const o=el('option','',label);o.value=v;select.append(o)}
@@ -496,7 +500,7 @@ function renderV14Scheduled(d){
   const minutes=mkSelect([15,30,45,60,180,360,720,1440].map(n=>[n,n>=60&&n%60===0?n/60+' hr':n+' min']),desired.interval_minutes||60);
   const modeLabels=['Standard HOBO (READ)','Ultrasonic (WATER READ)','Legacy READ + WATER','MX2001 (READ MX2001)','MX2501 (READ MX2501)','All HOBOs','All sensors'];
   const mode=mkSelect(modeLabels.map((label,id)=>[id,label]),desired.mode);
-  const adjust=()=>{const id=Number(node.value);const allowed=id===1949224949?[0,1,2,3,4,5,6]:id===1252758033?[0,3,4,5]:id===1683604927?[0,3,4]:(id===1695962694||id===1439303287)?[1]:[0];for(const o of mode.options)o.disabled=!allowed.includes(Number(o.value));if(!allowed.includes(Number(mode.value)))mode.value=String(allowed[0]);minutes.disabled=mode.disabled=id===0};
+  const adjust=()=>{const id=Number(node.value);const allowed=id===1949224949?[0,1,2,3,4,5,6]:id===1252758033||id===1683604927?[0,3,4,5]:id===1695962694||id===1439303287?[1]:[0];for(const o of mode.options)o.disabled=!allowed.includes(Number(o.value));if(!allowed.includes(Number(mode.value)))mode.value=String(allowed[0]);minutes.disabled=mode.disabled=id===0};
   adjust();node.onchange=()=>{adjust();mark()};minutes.onchange=mode.onchange=mark;
   line.append(el('strong','','Slot '+(i+1)),node,minutes,mode);
   form.append(line);
@@ -1430,7 +1434,7 @@ function v14ValidSlots(s) {
     const x=s[i];if(!x||!Number.isInteger(x.node)||!Number.isInteger(x.interval_minutes)||!Number.isInteger(x.mode))return false;
     if(x.node===0){if(x.interval_minutes!==0||x.mode!==0)return false;continue;}
     const m=mask(x.mode);
-    if((x.node===1683604927&&x.mode===5)||!m||!modes[x.node]||(modes[x.node]&m)!==m||(x.mode>=3&&x.node!==1949224949&&x.node!==1252758033&&x.node!==1683604927)||![15,30,45,60,180,360,720,1440].includes(x.interval_minutes))return false;
+    if(!m||!modes[x.node]||(modes[x.node]&m)!==m||(x.mode>=3&&![1949224949,1252758033,1683604927].includes(x.node))||![15,30,45,60,180,360,720,1440].includes(x.interval_minutes))return false;
     for(let j=0;j<i;j++)if(s[j].node===x.node&&(mask(s[j].mode)&m))return false;
   }
   return true;
@@ -1580,7 +1584,7 @@ async function api(request, env, actor, url) {
   if(path==='/api/workspaces/watersheds'&&method==='GET')return watershedSummary(env,actor);
   if(path.startsWith('/api/firmware'))return firmwareApi(request,env,actor,url);
   
-const DM_WATCH_NODES=new Set([1949224949,1695962694,1252758033,1683604927,2004386937,2425602407,3044869407,1577197109,647393146,2650172798,4241345683]);
+const DM_WATCH_NODES=new Set([1949224949,1695962694,1252758033,1683604927,1439303287,2004386937,2425602407,3044869407,1577197109,647393146,2650172798,4241345683]);
 if(path==='/api/mesh/scheduled/history'&&method==='GET'){
  if(actor.role!=='admin')return fail('Forbidden',403);
  const r=await env.DB.prepare("SELECT received_at,v14_json FROM mesh_gateway_health WHERE gateway_id='heltec-moab' AND v14_json IS NOT NULL ORDER BY id DESC LIMIT 96").all();
