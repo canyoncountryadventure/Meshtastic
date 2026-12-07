@@ -16,6 +16,9 @@ test('gateway schedule accepts each radio and sensor independently',()=>{
  slots[1].mode=5;assert(v14ValidSlots(slots));
  slots[3]={node:old,interval_minutes:60,mode:4};assert(!v14ValidSlots(slots));
  slots[1]=off();slots[3]=off();slots[2].mode=4;assert(!v14ValidSlots(slots));
+ slots[2]=off();
+ for(const mode of [0,3,4,5]){slots[3]={node:647393146,interval_minutes:60,mode};assert(v14ValidSlots(slots));}
+ for(const mode of [1,2,6]){slots[3]={node:647393146,interval_minutes:60,mode};assert(!v14ValidSlots(slots));}
 });
 test('radio replacement preserves historical rows, rating and calibration points and is repeatable',()=>{
  const {sqlite}=database();
@@ -47,6 +50,10 @@ test('replacement accepts both HOBO types and exposes only post-deployment readi
  assert.equal(data.readings.find(r=>r.telemetry_type==='mx2001').discharge_cfs,8);
  const ph=await (await appFetch(new Request(env.APP_ORIGIN+'/api/pack-creek-ph?node='+node+'&hours=8760'),env,{})).json();
  assert.equal(ph.latest.ph,7.4);assert.equal(ph.readings.length,1);
+ const cv3=647393146;
+ await env.DB.prepare("INSERT INTO creek_observations(source_id,node_num,station_name,observed_at,received_at,telemetry_type,metrics) VALUES(?,?,?,?,?,'mx2501',?)").bind(9007,cv3,'Castle Valley 3',after,after,JSON.stringify({ph:8.12})).run();
+ const cv3Ph=await (await appFetch(new Request(env.APP_ORIGIN+'/api/pack-creek-ph?node='+cv3+'&hours=8760'),env,{})).json();
+ assert.equal(cv3Ph.latest.ph,8.12);
  assert(!PRIVATE_STATION_IDS.includes(node));assert(PRIVATE_STATION_IDS.includes(647393146));
  const publicData=filterPrivateTelemetry({stations:[{node_num:node}],readings:[{node_num:node,observed_at:before},{node_num:node,observed_at:after},{node_num:647393146,observed_at:after}]});
  assert.equal(publicData.stations.length,1);assert.equal(publicData.readings.length,1);
@@ -55,5 +62,6 @@ test('frontend maps replacement to MX2001/pH water station rather than spare rel
  const source=readFileSync(new URL('../../watersheds/watershed-sensors-20261130-mx2001-flow-v6.js',import.meta.url),'utf8');
  const sites=vm.runInNewContext('('+source.match(/const SITES=(\{.*\});/)[1]+')');
  assert.equal(sites[node].name,'Mill Creek');assert.equal(sites[node].mxOnly,true);assert.equal(sites[node].flow,true);assert.equal(sites[node].radioOnly,undefined);assert.equal(sites[old].name,'Castle Valley 1');assert(!PRIVATE_STATION_IDS.includes(old));
- assert.match(source,/phStation=node=>\[1949224949,1252758033,1683604927\]/);
+ assert.equal(sites[647393146].hardware,'Seeed XIAO nRF52840');assert.equal(sites[647393146].firmwareTarget,'Seeed HOBO Safe V9');
+ assert.match(source,/phStation=node=>\[1949224949,1252758033,1683604927,647393146\]/);
 });

@@ -346,7 +346,7 @@ function draw(){let alarm=0,offline=0,normal=0,shown=0;const wrap=$('#stations')
  const card=el('article','card client-station-card'),top=el('div','cardtop');
  const light=el('span','station-light '+(active||down?'red':!live||invalid||links.some(m=>m.battery_percent!=null&&m.battery_percent<=20)?'yellow':'green'));light.title=status;light.setAttribute('aria-label',status);const name=el('div','station-name');name.append(light,el('h3','',station.name));top.append(name,el('span','pill'+(active?' bad':down||invalid?' warn':''),status));card.append(top);
  const radio=links.map(m=>Number(m.node_num));const label=(station.name||'').toLowerCase();
- const target=radio.includes(1252758033)||label.includes('mill creek')?'RAK4631 · RAK Water V12':radio.includes(1683604927)||label.includes('castle valley 1')?'Seeed XIAO nRF52840 · HOBO Safe V9':radio.includes(1439303287)||label.includes('castle valley 2')?'RAK4631 · RAK Water V12':radio.includes(1949224949)||label.includes('pack creek')?'RAK4631 · RAK Water V12':null;
+ const target=radio.includes(1252758033)||label.includes('mill creek')?'RAK4631 · RAK Water V12':radio.includes(1683604927)||label.includes('castle valley 1')?'Seeed XIAO nRF52840 · HOBO Safe V9':radio.includes(1439303287)||label.includes('castle valley 2')?'RAK4631 · RAK Water V12':radio.includes(647393146)||label.includes('castle valley 3')?'Seeed XIAO nRF52840 · HOBO Safe V9':radio.includes(1949224949)||label.includes('pack creek')?'RAK4631 · RAK Water V12':null;
  if(target)card.append(el('small','client-card-source','Radio / firmware target: '+target+' · installed version unverified'));
  const values=readValues({measurements_json:station.latest_measurements}),items=[];
  if(profile){for(const c of profile.channels){if(links.length&&['distance_ft','stage_ft'].includes(c.key))continue;if(['ph','mx2501_temperature_f'].includes(c.key)&&/MX\\s*2501/i.test(profile.model||''))continue;if(values[c.key]!=null)items.push([c.label,formatChannel(c,values[c.key])])}if(station.latest_level!=null)items.push(['Level',waterFixed(station.latest_level)]);if(station.latest_battery!=null)items.push(['Battery',station.latest_battery]);if(profile.alarm_enabled)items.push(['Alarm',active?'Active':station.commissioned?'Clear':'Not reported']);}
@@ -422,7 +422,7 @@ const dmWatched=[
  [1949224949,'Pack Creek','ultrasonic + MX2001 + MX2501'],[1695962694,'South Cottonwood (lost)','water'],
  [1252758033,'Mill Creek · RAK4631','MX2001 + MX2501'],[1683604927,'Castle Valley 1 · Seeed','MX2001 + MX2501'],[1439303287,'Castle Valley 2 · RAK4631','ultrasonic'],[2004386937,'Matheson Groundwater','MX2001'],
  [2425602407,'Cottonwood Relay','temperature'],[3044869407,'Hidden Valley','temperature'],
- [1577197109,'Fishlake Hightop','temperature'],[647393146,'Castle Valley 3','temperature'],
+ [1577197109,'Fishlake Hightop','temperature'],[647393146,'Castle Valley 3 · Seeed','MX temperature / MX2001 / MX2501'],
  [2650172798,'Thousand Lake Mountain','temperature'],[4241345683,"Mom's Radio",'temperature']
 ];
 const scheduledStations=dmWatched;
@@ -500,7 +500,7 @@ function renderV14Scheduled(d){
   const minutes=mkSelect([15,30,45,60,180,360,720,1440].map(n=>[n,n>=60&&n%60===0?n/60+' hr':n+' min']),desired.interval_minutes||60);
   const modeLabels=['Standard HOBO (READ)','Ultrasonic (WATER READ)','Legacy READ + WATER','MX2001 (READ MX2001)','MX2501 (READ MX2501)','All HOBOs','All sensors'];
   const mode=mkSelect(modeLabels.map((label,id)=>[id,label]),desired.mode);
-  const adjust=()=>{const id=Number(node.value);const allowed=id===1949224949?[0,1,2,3,4,5,6]:id===1252758033||id===1683604927?[0,3,4,5]:id===1695962694||id===1439303287?[1]:[0];for(const o of mode.options)o.disabled=!allowed.includes(Number(o.value));if(!allowed.includes(Number(mode.value)))mode.value=String(allowed[0]);minutes.disabled=mode.disabled=id===0};
+  const adjust=()=>{const id=Number(node.value);const allowed=id===1949224949?[0,1,2,3,4,5,6]:id===1252758033||id===1683604927||id===647393146?[0,3,4,5]:id===1695962694||id===1439303287?[1]:[0];mode.options[0].textContent=id===647393146?'MX temperature / primary HOBO (READ)':modeLabels[0];for(const o of mode.options)o.disabled=!allowed.includes(Number(o.value));if(!allowed.includes(Number(mode.value)))mode.value=String(allowed[0]);minutes.disabled=mode.disabled=id===0};
   adjust();node.onchange=()=>{adjust();mark()};minutes.onchange=mode.onchange=mark;
   line.append(el('strong','','Slot '+(i+1)),node,minutes,mode);
   form.append(line);
@@ -1427,14 +1427,14 @@ async function firmwareApi(request,env,actor,url){
 }
 
 function v14ValidSlots(s) {
-  const modes={1949224949:7,1695962694:2,1252758033:5,1683604927:5,1439303287:2,2004386937:1,2425602407:1,3044869407:1,1577197109:1,647393146:1,2650172798:1,4241345683:1};
+  const modes={1949224949:7,1695962694:2,1252758033:5,1683604927:5,1439303287:2,2004386937:1,2425602407:1,3044869407:1,1577197109:1,647393146:5,2650172798:1,4241345683:1};
   const mask=m=>m===0?1:m===1?2:m===2?3:m===3?1:m===4?4:m===5?5:m===6?7:0;
   if(!Array.isArray(s)||s.length!==4)return false;
   for(let i=0;i<4;i++){
     const x=s[i];if(!x||!Number.isInteger(x.node)||!Number.isInteger(x.interval_minutes)||!Number.isInteger(x.mode))return false;
     if(x.node===0){if(x.interval_minutes!==0||x.mode!==0)return false;continue;}
     const m=mask(x.mode);
-    if(!m||!modes[x.node]||(modes[x.node]&m)!==m||(x.mode>=3&&![1949224949,1252758033,1683604927].includes(x.node))||![15,30,45,60,180,360,720,1440].includes(x.interval_minutes))return false;
+    if(!m||!modes[x.node]||(modes[x.node]&m)!==m||(x.mode>=3&&![1949224949,1252758033,1683604927,647393146].includes(x.node))||![15,30,45,60,180,360,720,1440].includes(x.interval_minutes))return false;
     for(let j=0;j<i;j++)if(s[j].node===x.node&&(mask(s[j].mode)&m))return false;
   }
   return true;

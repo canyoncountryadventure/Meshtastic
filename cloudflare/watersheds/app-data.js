@@ -84,7 +84,7 @@ export async function waterQuality(db){
  ]);return {sites,parameters,samples:samples.map(s=>({...s,measurements:parse(s.measurements)}))};
 }
 export async function phHistory(db,node,hours){
- if(![1949224949,1252758033,1683604927].includes(node)||!Number.isInteger(hours)||hours<1||hours>8760)throw new ApiError('Invalid pH station or hours');
+ if(![1949224949,1252758033,1683604927,647393146].includes(node)||!Number.isInteger(hours)||hours<1||hours>8760)throw new ApiError('Invalid pH station or hours');
  const base="SELECT observed_at AS received_at,json_extract(metrics,'$.ph') AS ph FROM creek_observations WHERE node_num=? AND telemetry_type='mx2501' AND json_type(metrics,'$.ph') IN ('integer','real')"+([1252758033,1683604927].includes(node)?" AND observed_at>='"+(node===1683604927?CASTLE_VALLEY_REPURPOSE_AT:MILL_CREEK_CUTOVER_AT)+"'":'');
  const [rows,latest]=await Promise.all([all(db,base+' AND observed_at>=? ORDER BY observed_at DESC,source_id DESC LIMIT 20000',node,new Date(Date.now()-hours*3600000).toISOString()),first(db,base+' ORDER BY observed_at DESC,source_id DESC LIMIT 1',node)]);
  const safe=r=>r&&number(r.ph)!==null&&r.ph>=0&&r.ph<=14?{ph:r.ph,received_at:new Date(r.received_at).toISOString()}:null;
