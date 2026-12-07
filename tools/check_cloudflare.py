@@ -71,7 +71,7 @@ def main():
     validate_health(get('/health'))
     print('Production D1, ingestion, alerts, backup and recent scheduler execution verified.', flush=True)
     if args.ratings:
-        for node, hours in ((1949224949, 48), (1683604927, 48), (1695962694, 1440)):
+        for node, hours in ((1949224949, 48), (1252758033, 48), (1695962694, 1440)):
             catalog = get('/api/rating-curves', node=node)
             data = get('/api/readings', node=node, hours=hours, limit=100)
             print(json.dumps(validate_ratings(data, catalog, node)), flush=True)
