@@ -422,7 +422,7 @@ const dmWatched=[
  [1949224949,'Pack Creek','ultrasonic + MX2001 + MX2501'],[1695962694,'South Cottonwood (lost)','water'],
  [1252758033,'Mill Creek · RAK4631','MX2001 + MX2501'],[1683604927,'Castle Valley 1 · Seeed','MX2001 + MX2501'],[1439303287,'Castle Valley 2 · RAK4631','ultrasonic'],[2004386937,'Matheson Groundwater','MX2001'],
  [2425602407,'Cottonwood Relay','temperature'],[3044869407,'Hidden Valley','temperature'],
- [1577197109,'Fishlake Hightop','temperature'],[647393146,'Seed Relay 1','temperature'],
+ [1577197109,'Fishlake Hightop','temperature'],[647393146,'Castle Valley 3','temperature'],
  [2650172798,'Thousand Lake Mountain','temperature'],[4241345683,"Mom's Radio",'temperature']
 ];
 const scheduledStations=dmWatched;
