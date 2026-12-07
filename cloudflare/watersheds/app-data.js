@@ -1,5 +1,5 @@
 import {rateReadings} from '../../lib/watershed-rating.js';
-import {PRIVATE_STATION_IDS} from '../../lib/private-station-policy.js';
+import {PRIVATE_STATION_IDS,currentStationReading,MILL_CREEK_CUTOVER_AT} from '../../lib/private-station-policy.js';
 import {ApiError,all,first,parse,decodeReading,placeholders,number} from './app-common.js';
 export const privateStation=id=>PRIVATE_STATION_IDS.includes(Number(id));
 export const publicAirStation=id=>Number(id)===2740603892;
@@ -43,7 +43,7 @@ export async function readData(db,hours=168,includePrivate=false,node=null){
   all(db,`SELECT * FROM archived_rating_points WHERE node_num IN (${placeholders(ids)}) ORDER BY node_num,stage_ft`,...ids)
  ]);
  const curves=list.filter(s=>s.rating_curve?.active===true).map(s=>({...s.rating_curve,node_num:s.node_num}));
- const rate=rows=>rateReadings(rows.map(decodeReading).filter(r=>r.node_num!==1252758033||Date.parse(r.observed_at)>=Date.parse('2026-10-29T00:00:00Z')),curves).map(correctMoabWiredTemperature).map(r=>!includePrivate&&publicAirStation(r.node_num)?publicAirReading(r):r);
+ const rate=rows=>rateReadings(rows.map(decodeReading).filter(currentStationReading),curves).map(correctMoabWiredTemperature).map(r=>!includePrivate&&publicAirStation(r.node_num)?publicAirReading(r):r);
  const seen=new Set(),sensor_events=events.filter(e=>{if(seen.has(e.sensor))return false;seen.add(e.sensor);return true;});
  const cc01_polling=controls?Object.fromEntries(Object.entries(controls).map(([k,v])=>[k,k.endsWith('_enabled')&&v!==null?Boolean(v):v])):null;
  return {stations:list.map(s=>({...s,rating_curve:s.rating_curve?.active===true?s.rating_curve:null})),readings:rate(history),latest:rate(latest),recent:rate(recent),
@@ -57,8 +57,8 @@ export async function waterQuality(db){
  ]);return {sites,parameters,samples:samples.map(s=>({...s,measurements:parse(s.measurements)}))};
 }
 export async function phHistory(db,node,hours){
- if(![1949224949,1683604927].includes(node)||!Number.isInteger(hours)||hours<1||hours>8760)throw new ApiError('Invalid pH station or hours');
- const base="SELECT observed_at AS received_at,json_extract(metrics,'$.ph') AS ph FROM creek_observations WHERE node_num=? AND telemetry_type='mx2501' AND json_type(metrics,'$.ph') IN ('integer','real')";
+ if(![1949224949,1252758033].includes(node)||!Number.isInteger(hours)||hours<1||hours>8760)throw new ApiError('Invalid pH station or hours');
+ const base="SELECT observed_at AS received_at,json_extract(metrics,'$.ph') AS ph FROM creek_observations WHERE node_num=? AND telemetry_type='mx2501' AND json_type(metrics,'$.ph') IN ('integer','real')"+(node===1252758033?" AND observed_at>='"+MILL_CREEK_CUTOVER_AT+"'":'');
  const [rows,latest]=await Promise.all([all(db,base+' AND observed_at>=? ORDER BY observed_at DESC,source_id DESC LIMIT 20000',node,new Date(Date.now()-hours*3600000).toISOString()),first(db,base+' ORDER BY observed_at DESC,source_id DESC LIMIT 1',node)]);
  const safe=r=>r&&number(r.ph)!==null&&r.ph>=0&&r.ph<=14?{ph:r.ph,received_at:new Date(r.received_at).toISOString()}:null;
  return {latest:safe(latest),readings:rows.map(safe).filter(Boolean).reverse(),truncated:rows.length===20000};

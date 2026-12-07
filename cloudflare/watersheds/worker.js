@@ -104,7 +104,7 @@ async function readings(request,env){
  const recent=env.DB.prepare(base+" AND julianday(o.observed_at)>=julianday('now')-1 ORDER BY o.observed_at DESC LIMIT 1500").bind(...visible);
  const [h,l,r]=await env.DB.batch([history,latest,recent]);
  const curves=stations.filter(s=>s.rating_curve?.active===true).map(s=>({...s.rating_curve,node_num:s.node_num}));
- const rate=rows=>rateReadings(rows.map(decode).filter(x=>Number(x.node_num)!==1252758033||Date.parse(x.observed_at)>=Date.parse('2026-10-29T00:00:00Z')),curves);
+ const rate=rows=>rateReadings(rows.map(decode).filter(x=>Number(x.node_num)!==1252758033||Date.parse(x.observed_at)>=Date.parse('2026-12-07T00:00:00Z')),curves);
  const events=(await env.DB.prepare('SELECT * FROM cc01_sensor_events WHERE node_num=1695962694 ORDER BY received_at DESC,id DESC LIMIT 100').all()).results;
  const seen=new Set(),sensor_events=events.filter(e=>{if(seen.has(e.sensor))return false;seen.add(e.sensor);return true;});
  const c=await env.DB.prepare('SELECT water_enabled,hobo_enabled,applied_water_enabled,applied_hobo_enabled,applied_at FROM cc01_gateway_control WHERE id=1').first();

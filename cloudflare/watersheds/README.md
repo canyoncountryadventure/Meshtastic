@@ -92,3 +92,7 @@ The authorized re-audit and maintenance pass disabled the unused `cces-monitor-i
 `cces-monitor`, `cces-mesh-remote`, `cces-monitor-public` and `se-utah-watersheds` now retain **1% sampled execution logs with query-string redaction**; traces are off for these four services. Preserve those settings on deployment. Sampling is not a complete error census and is not an account-wide cost cap. The authoritative minute scheduler, hourly restricted export, daily state-gauge sync, active service bindings, custom domains and Access policy remain intact.
 
 See [maintenance policy and rollback](../maintenance/README.md) and the [December 3 audit](../platform-audit-2026-12-03.md).
+
+## Mill Creek replacement radio — December 6, 2026
+
+The operator reassigned Spare RAK `!4aab9211` (`1252758033`) to Mill Creek / Power Dam, using RAK V12 with MX2001 + MX2501 and ultrasonic disabled. The current dashboard, public station policy, pH ingest/read whitelist, notifications and DM controls use the replacement node. Existing Mill Creek rating coefficients and accepted calibration points are retained. The retired node `!6459c5bf` (`1683604927`) and its measurements remain archived in D1; no observations are deleted or reassigned. Earlier Spare RAK observations are excluded from the new station view using a December 6, 5:00 PM MST (`2026-12-07T00:00:00Z`) display boundary. Publication does not prove a logger BLE connection or delivery of new water readings.

@@ -1,6 +1,6 @@
 import { validateRule as baseValidate, normalizeEmails, displayRule, storedRule } from './rule-values.js';
 export { normalizeEmails, displayRule, storedRule };
-export const STATIONS=[[1949224949,'Pack Creek'],[1695962694,'Cottonwood Creek'],[2425602407,'Cottonwood Relay'],[4241345683,'Mini Me'],[1222051909,'Cottonwood Relay 2'],[2004386937,'Matheson Groundwater'],[1683604927,'Mill Creek'],[3044869407,'Hidden Valley'],[1577197109,'Fishlake Hightop'],[2740603892,'Moab'],[647393146,'Seed Relay 1'],[2650172798,'Thousand Lake Mountain'],[3943979587,'Whitepine']];
+export const STATIONS=[[1949224949,'Pack Creek'],[1695962694,'Cottonwood Creek'],[2425602407,'Cottonwood Relay'],[4241345683,'Mini Me'],[1222051909,'Cottonwood Relay 2'],[2004386937,'Matheson Groundwater'],[1252758033,'Mill Creek'],[3044869407,'Hidden Valley'],[1577197109,'Fishlake Hightop'],[2740603892,'Moab'],[647393146,'Seed Relay 1'],[2650172798,'Thousand Lake Mountain'],[3943979587,'Whitepine']];
 export const PARAMETERS={discharge_cfs:'Discharge (cfs)',water_level_ft:'Stage (ft)',temperature_c:'Temperature (°F)',battery_percent:'Battery (%)',offline_hours:'Station unresponsive (hours)'};
 function batteryOnlyRule(body){
  const nodeNum=Number(body.node_num),threshold=Number(body.threshold),reset=Number(body.reset_value);
@@ -24,6 +24,6 @@ export function validateRule(body){
  }
  if([2425602407,4241345683,3044869407,1577197109,2740603892,647393146,2650172798].includes(Number(body.node_num))&&!['temperature_c','battery_percent'].includes(body.parameter))throw new Error('Choose temperature or battery percentage for this relay');
  if(Number(body.node_num)===2004386937&&!['water_level_ft','temperature_c','battery_percent'].includes(body.parameter))throw new Error('Choose water depth, groundwater temperature, or battery percentage for Matheson Groundwater');
- if(Number(body.node_num)===1683604927&&!['water_level_ft','temperature_c','battery_percent'].includes(body.parameter))throw new Error('Choose stage, temperature, or battery percentage for Mill Creek');
+ if(Number(body.node_num)===1252758033&&!['water_level_ft','temperature_c','battery_percent'].includes(body.parameter))throw new Error('Choose stage, temperature, or battery percentage for Mill Creek');
  return baseValidate(body);
 }

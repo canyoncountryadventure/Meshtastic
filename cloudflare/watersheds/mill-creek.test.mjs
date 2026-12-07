@@ -1,0 +1,50 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import {database} from './test-db.mjs';
+import {appFetch} from './app.js';
+import {PRIVATE_STATION_IDS,filterPrivateTelemetry,MILL_CREEK_CUTOVER_AT} from '../../lib/private-station-policy.js';
+import {normalizePackets,storeNativePackets} from './native.js';
+const node=1252758033,old=1683604927;
+const migration=readFileSync(new URL('./mill-creek-replacement.sql',import.meta.url),'utf8');
+test('radio replacement preserves historical rows, rating and calibration points and is repeatable',()=>{
+ const {sqlite}=database();
+ const curve=JSON.stringify({active:true,coefficient_a:2,exponent_b:2,stage_offset_ft:0,curve_version:2});
+ sqlite.prepare('UPDATE creek_stations SET rating_curve=? WHERE node_num=?').run(curve,old);
+ sqlite.exec(`INSERT INTO archived_rating_points(node_num,curve_version,stage_ft,final_discharge_cfs,point_type,included) VALUES(${old},2,1.62,7.5,'observed_confirmed',1);INSERT INTO creek_observations(source_id,node_num,station_name,observed_at,received_at,telemetry_type) VALUES(1,${old},'Mill Creek','2026-11-30T00:00:00Z','2026-11-30T00:00:00Z','mx2001')`);
+ sqlite.exec(migration);sqlite.exec(migration);
+ assert.equal(sqlite.prepare('SELECT rating_curve FROM creek_stations WHERE node_num=?').get(node).rating_curve,curve);
+ assert.equal(sqlite.prepare('SELECT enabled FROM creek_stations WHERE node_num=?').get(old).enabled,0);
+ assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM creek_observations WHERE node_num=?').get(old).n,1);
+ assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM archived_rating_points WHERE node_num=?').get(node).n,1);
+});
+test('replacement accepts both HOBO types and exposes only post-deployment readings and pH',async()=>{
+ const {env,sqlite}=database();
+ sqlite.prepare('UPDATE creek_stations SET rating_curve=? WHERE node_num=?').run(JSON.stringify({active:true,coefficient_a:2,exponent_b:2,stage_offset_ft:0,curve_version:2}),old);
+ sqlite.exec(migration);
+ const before=new Date(Date.parse(MILL_CREEK_CUTOVER_AT)-1000).toISOString(),after=new Date(Date.parse(MILL_CREEK_CUTOVER_AT)+1000).toISOString();
+ const rows=[];
+ for(const [id,type,at,payload]of [[1,'mx2001',before,{water_level_ft:99,temperature_c:30}],[2,'mx2501',before,{ph:9}],[3,'mx2001',after,{water_level_ft:2,temperature_c:5}],[4,'mx2501',after,{ph:7.4}]]){
+  const body={from:node,type,packet_id:id,observed_at:at,payload:type==='mx2501'?{protocol:1,logger_model:'MX2501',logger_mac:'AA:BB:CC:DD:EE:01',sequence:id,temperature_c:5,electrode_mv:-10,...payload}:payload};
+  rows.push(...(await normalizePackets(body)).rows);
+ }
+ await storeNativePackets(env.DB,rows);
+ const response=await appFetch(new Request(env.APP_ORIGIN+'/api/watershed-readings?node='+node+'&hours=8760'),env,{});
+ assert.equal(response.status,200);const data=await response.json();
+ assert.equal(data.stations.find(s=>s.node_num===node).station_name,'Mill Creek');
+ assert.equal(data.stations.some(s=>s.node_num===old),false);
+ assert.equal(data.readings.length,2);assert(data.readings.every(r=>r.observed_at>=MILL_CREEK_CUTOVER_AT));
+ assert.equal(data.readings.find(r=>r.telemetry_type==='mx2001').discharge_cfs,8);
+ const ph=await (await appFetch(new Request(env.APP_ORIGIN+'/api/pack-creek-ph?node='+node+'&hours=8760'),env,{})).json();
+ assert.equal(ph.latest.ph,7.4);assert.equal(ph.readings.length,1);
+ assert(!PRIVATE_STATION_IDS.includes(node));assert(PRIVATE_STATION_IDS.includes(647393146));
+ const publicData=filterPrivateTelemetry({stations:[{node_num:node}],readings:[{node_num:node,observed_at:before},{node_num:node,observed_at:after},{node_num:647393146,observed_at:after}]});
+ assert.equal(publicData.stations.length,1);assert.equal(publicData.readings.length,1);
+});
+test('frontend maps replacement to MX2001/pH water station rather than spare relay',()=>{
+ const source=readFileSync(new URL('../../watersheds/watershed-sensors-20261130-mx2001-flow-v6.js',import.meta.url),'utf8');
+ const sites=vm.runInNewContext('('+source.match(/const SITES=(\{.*\});/)[1]+')');
+ assert.equal(sites[node].name,'Mill Creek');assert.equal(sites[node].mxOnly,true);assert.equal(sites[node].flow,true);assert.equal(sites[node].radioOnly,undefined);assert.equal(sites[old],undefined);
+ assert.match(source,/phStation=node=>\[1949224949,1252758033\]/);
+});

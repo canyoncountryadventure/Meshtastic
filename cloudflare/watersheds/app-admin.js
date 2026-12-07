@@ -6,7 +6,7 @@ import {KNOWN_STATIONS} from '../../lib/ingest-packet.js';
 const BATTERY_WINDOWS=[24,168,720,2160];
 async function batteryHistory(db,hours,days){
  const bucket=days?(days===7?7200:days===30?21600:43200):(hours===24?1800:hours===168?7200:hours===720?21600:43200);
- const rows=await all(db,`WITH values_found AS(SELECT o.node_num,o.observed_at,COALESCE(json_extract(o.metrics,'$.battery_level'),json_extract(o.metrics,'$.battery_percent'),json_extract(o.metrics,'$.battery_pct')) AS battery FROM creek_observations o JOIN creek_stations s USING(node_num) WHERE s.enabled=1 AND o.telemetry_type='device' AND o.observed_at>=? AND (o.node_num!=1252758033 OR o.observed_at>='2026-10-29T00:00:00Z')),
+ const rows=await all(db,`WITH values_found AS(SELECT o.node_num,o.observed_at,COALESCE(json_extract(o.metrics,'$.battery_level'),json_extract(o.metrics,'$.battery_percent'),json_extract(o.metrics,'$.battery_pct')) AS battery FROM creek_observations o JOIN creek_stations s USING(node_num) WHERE s.enabled=1 AND o.telemetry_type='device' AND o.observed_at>=? AND (o.node_num!=1252758033 OR o.observed_at>='2026-12-07T00:00:00Z')),
    ranked AS(SELECT node_num,observed_at,CAST(battery AS REAL) AS percent,ROW_NUMBER() OVER(PARTITION BY node_num,CAST(unixepoch(observed_at)/? AS INTEGER) ORDER BY observed_at DESC) AS rank FROM values_found WHERE typeof(battery) IN ('integer','real') AND battery BETWEEN 0 AND 100)
    SELECT node_num,observed_at,percent FROM ranked WHERE rank=1 ORDER BY node_num,observed_at`,new Date(Date.now()-hours*3600000).toISOString(),bucket);
  return {...(days?{days}:{hours}),sampled_hours:bucket/3600,generated_at:now(),series:STATIONS.map(([id,name])=>({node_num:id,name,source:'watersheds',points:rows.filter(r=>r.node_num===id).map(r=>({at:r.observed_at,percent:r.percent}))}))};
@@ -42,7 +42,7 @@ export async function admin(request,env,body={}){
   let rule;try{rule=validateRule(storedRule(body));}catch(e){throw new ApiError(e.message);}
   rule.station_name=KNOWN_STATIONS.get(rule.node_num)||rule.station_name;
   let emails=normalizeEmails(body.recipients||[]);
-  if(body.id){const existing=await first(db,'SELECT owner_email FROM alert_rules WHERE id=?',Number(body.id));if(existing?.owner_email){if(![1949224949,1695962694,1683604927,2004386937,2425602407,1222051909,1577197109].includes(rule.node_num))throw new ApiError('Public subscriptions must use a public station',403);if(emails.length!==1||emails[0]!==existing.owner_email)throw new ApiError('Public subscriptions must retain their verified email address');}}
+  if(body.id){const existing=await first(db,'SELECT owner_email FROM alert_rules WHERE id=?',Number(body.id));if(existing?.owner_email){if(![1949224949,1695962694,1252758033,2004386937,2425602407,1222051909,1577197109].includes(rule.node_num))throw new ApiError('Public subscriptions must use a public station',403);if(emails.length!==1||emails[0]!==existing.owner_email)throw new ApiError('Public subscriptions must retain their verified email address');}}
   const recipients=JSON.stringify(emails);
   if(body.id){
    const row=await first(db,'UPDATE alert_rules SET node_num=?,station_name=?,parameter=?,direction=?,threshold=?,reset_value=?,enabled=?,recipients=?,active=0,last_observed_at=?,updated_at=?,revision=revision+1 WHERE id=? RETURNING id',rule.node_num,rule.station_name,rule.parameter,rule.direction,rule.threshold,rule.reset_value,Number(rule.enabled),recipients,now(),now(),Number(body.id));

@@ -1,3 +1,4 @@
+import {currentStationReading} from '../../lib/private-station-policy.js';
 import {all,parse} from '../watersheds/app-common.js';
 import {phHistory} from '../watersheds/app-data.js';
 
@@ -14,7 +15,7 @@ export async function watershedSummary(env,actor){
    FROM creek_stations s CROSS JOIN types t JOIN creek_observations o ON o.source_id=(
     SELECT x.source_id FROM creek_observations x WHERE x.node_num=s.node_num AND x.telemetry_type=t.type ORDER BY x.observed_at DESC,x.source_id DESC LIMIT 1)
    WHERE s.enabled=1 ORDER BY o.node_num,o.telemetry_type`,JSON.stringify(types));
-  return json({stations:stations.map(s=>({...s,latest:rows.filter(r=>r.node_num===s.node_num).map(({node_num,...r})=>({...r,metrics:parse(r.metrics)}))})),public_only:false,backup_active:false,storage:'cloudflare_d1'});
+  return json({stations:stations.map(s=>({...s,latest:rows.filter(r=>r.node_num===s.node_num&&currentStationReading(r)).map(({node_num,...r})=>({...r,metrics:parse(r.metrics)}))})),public_only:false,backup_active:false,storage:'cloudflare_d1'});
  }catch{return json({error:'Watershed feed unavailable'},503);}
 }
 
