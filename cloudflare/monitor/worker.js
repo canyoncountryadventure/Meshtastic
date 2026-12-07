@@ -420,8 +420,9 @@ const dmWatched=[
  [1252758033,'Mill Creek','MX2001 + MX2501'],[2004386937,'Matheson Groundwater','MX2001'],
  [2425602407,'Cottonwood Relay','temperature'],[3044869407,'Hidden Valley','temperature'],
  [1577197109,'Fishlake Hightop','temperature'],[647393146,'Seed Relay 1','temperature'],
- [2650172798,'Thousand Lake Mountain','temperature'],[4241345683,'Mini Me','temperature']
+ [2650172798,'Thousand Lake Mountain','temperature'],[4241345683,"Mom's Radio",'temperature']
 ];
+const scheduledStations=[...dmWatched,[1683604927,'Castle Valley 1','HOBO'],[1439303287,'Castle Valley 2','ultrasonic']];
 let dmData=null;
 function dmTime(s){if(!s)return 'Never';const d=new Date(s.replace(' ','T')+'Z');return isNaN(d)?String(s):d.toLocaleString('en-US',{timeZone:'America/Denver',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}
 function dmTile(a,b){const x=el('div');x.append(el('small','',a),el('strong','',String(b)));return x}
@@ -475,7 +476,7 @@ function renderDm(){
  renderV14Scheduled(d);
  const hist=$('#dm-history');hist.replaceChildren();
  if(!(d.actions||[]).length)hist.textContent='No remote changes recorded.';
- else for(const x of d.actions)hist.append(el('p','',dmTime(x.created_at)+' · '+(dmWatched.find(n=>n[0]===Number(x.node_num))?.[1]||x.node_num)+' · '+(x.enabled?'ON':'OFF')+' · '+x.interval_minutes+' min'));
+ else for(const x of d.actions)hist.append(el('p','',dmTime(x.created_at)+' · '+(scheduledStations.find(n=>n[0]===Number(x.node_num))?.[1]||x.node_num)+' · '+(x.enabled?'ON':'OFF')+' · '+x.interval_minutes+' min'));
 }
 function renderV14Scheduled(d){
  const extra=$('#dm-extra');if(extra.dataset.editing==='1')return;extra.replaceChildren();
@@ -491,16 +492,16 @@ function renderV14Scheduled(d){
  for(let i=0;i<4;i++){
   const desired=c.slots[i],actual=snap?.configured_polls?.[i],line=el('div');
   line.style.cssText='display:grid;grid-template-columns:minmax(100px,1fr) repeat(3,minmax(90px,1fr));gap:8px;align-items:center;margin:10px 0';
-  const node=mkSelect([[0,'OFF'],...dmWatched.map(x=>[x[0],x[1]])],desired.node);
+  const node=mkSelect([[0,'OFF'],...scheduledStations.map(x=>[x[0],x[1]])],desired.node);
   const minutes=mkSelect([15,30,45,60,180,360,720,1440].map(n=>[n,n>=60&&n%60===0?n/60+' hr':n+' min']),desired.interval_minutes||60);
   const modeLabels=['Standard HOBO (READ)','Ultrasonic (WATER READ)','Legacy READ + WATER','MX2001 (READ MX2001)','MX2501 (READ MX2501)','All HOBOs','All sensors'];
   const mode=mkSelect(modeLabels.map((label,id)=>[id,label]),desired.mode);
-  const adjust=()=>{const id=Number(node.value);const allowed=id===1949224949?[0,1,2,3,4,5,6]:id===1252758033?[0,3,4,5]:id===1695962694?[1]:[0];for(const o of mode.options)o.disabled=!allowed.includes(Number(o.value));if(!allowed.includes(Number(mode.value)))mode.value=String(allowed[0]);minutes.disabled=mode.disabled=id===0};
+  const adjust=()=>{const id=Number(node.value);const allowed=id===1949224949?[0,1,2,3,4,5,6]:id===1252758033?[0,3,4,5]:id===1683604927?[0,3]:(id===1695962694||id===1439303287)?[1]:[0];for(const o of mode.options)o.disabled=!allowed.includes(Number(o.value));if(!allowed.includes(Number(mode.value)))mode.value=String(allowed[0]);minutes.disabled=mode.disabled=id===0};
   adjust();node.onchange=()=>{adjust();mark()};minutes.onchange=mode.onchange=mark;
   line.append(el('strong','','Slot '+(i+1)),node,minutes,mode);
   form.append(line);
   const age=x=>x==null?'—':Math.floor(x/60)+'m '+x%60+'s';
-  form.append(el('small','',actual&&actual.node?'Device: '+(dmWatched.find(x=>x[0]===actual.node)?.[1]||actual.node)+' · '+actual.interval_minutes+'m '+(modeLabels[actual.mode]||'Unknown mode')+(Number.isInteger(actual.requested_mask)&&Number.isInteger(actual.success_mask)?' · '+[[1,actual.mode===0||actual.mode===2?'HOBO':'MX2001'],[2,'Ultrasonic'],[4,'MX2501']].filter(x=>actual.requested_mask&x[0]).map(x=>x[1]+': '+((actual.success_mask&x[0])?'reply queued':actual.result===3?'missing':'pending')).join(', '):'')+' · request age '+age(actual.last_request_age_seconds)+' · reply age '+age(actual.last_reply_age_seconds)+' · next due '+age(actual.next_due_seconds)+' · '+(['never','requested','reply queued','timeout / partial','coalesced'][actual.result]||'not reported'):'Device: OFF or not reported'));
+  form.append(el('small','',actual&&actual.node?'Device: '+(scheduledStations.find(x=>x[0]===actual.node)?.[1]||actual.node)+' · '+actual.interval_minutes+'m '+(modeLabels[actual.mode]||'Unknown mode')+(Number.isInteger(actual.requested_mask)&&Number.isInteger(actual.success_mask)?' · '+[[1,actual.mode===0||actual.mode===2?'HOBO':'MX2001'],[2,'Ultrasonic'],[4,'MX2501']].filter(x=>actual.requested_mask&x[0]).map(x=>x[1]+': '+((actual.success_mask&x[0])?'reply queued':actual.result===3?'missing':'pending')).join(', '):'')+' · request age '+age(actual.last_request_age_seconds)+' · reply age '+age(actual.last_reply_age_seconds)+' · next due '+age(actual.next_due_seconds)+' · '+(['never','requested','reply queued','timeout / partial','coalesced'][actual.result]||'not reported'):'Device: OFF or not reported'));
   rows.push({node,minutes,mode});
  }
  extra.append(form);
@@ -1422,14 +1423,14 @@ async function firmwareApi(request,env,actor,url){
 }
 
 function v14ValidSlots(s) {
-  const modes={1949224949:7,1695962694:2,1252758033:5,2004386937:1,2425602407:1,3044869407:1,1577197109:1,647393146:1,2650172798:1,4241345683:1};
+  const modes={1949224949:7,1695962694:2,1252758033:5,1683604927:1,1439303287:2,2004386937:1,2425602407:1,3044869407:1,1577197109:1,647393146:1,2650172798:1,4241345683:1};
   const mask=m=>m===0?1:m===1?2:m===2?3:m===3?1:m===4?4:m===5?5:m===6?7:0;
   if(!Array.isArray(s)||s.length!==4)return false;
   for(let i=0;i<4;i++){
     const x=s[i];if(!x||!Number.isInteger(x.node)||!Number.isInteger(x.interval_minutes)||!Number.isInteger(x.mode))return false;
     if(x.node===0){if(x.interval_minutes!==0||x.mode!==0)return false;continue;}
     const m=mask(x.mode);
-    if(!m||!modes[x.node]||(modes[x.node]&m)!==m||(x.mode>=3&&x.node!==1949224949&&x.node!==1252758033)||![15,30,45,60,180,360,720,1440].includes(x.interval_minutes))return false;
+    if(!m||!modes[x.node]||(modes[x.node]&m)!==m||(x.mode>=3&&x.node!==1949224949&&x.node!==1252758033&&x.node!==1683604927)||![15,30,45,60,180,360,720,1440].includes(x.interval_minutes))return false;
     for(let j=0;j<i;j++)if(s[j].node===x.node&&(mask(s[j].mode)&m))return false;
   }
   return true;
