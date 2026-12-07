@@ -27,6 +27,8 @@ test('public and authenticated private inventories and readings are isolated',as
  for(const id of [MILL,DYP1,DYP2])assert(pub.stations.some(s=>s.node_num===id));
  for(const id of [MOM,OLD])for(const key of ['stations','readings','latest','recent'])assert(!pub[key].some(s=>s.node_num===id));
  assert.equal(pub.stations.find(s=>s.node_num===MILL).station_name,'Mill Creek');
+ assert.equal(pub.stations.find(s=>s.node_num===DYP1).station_name,'Castle Valley 2');
+ assert.equal(pub.stations.find(s=>s.node_num===DYP2).station_name,'DYP 2');
  for(const id of [DYP1,DYP2]){
   const data=await (await req(rpath+'?node='+id+'&hours=8760')).json();
   assert.equal(data.readings.length,2);
@@ -37,7 +39,7 @@ test('public and authenticated private inventories and readings are isolated',as
  assert.deepEqual(await (await req('/api/private-stations')).json(),{ok:true,authenticated:false});
  const own=await (await req('/api/private-stations',true)).json();
  assert(own.stations.some(s=>s.node_num===MOM&&s.station_name==="Mom's Radio"));
- assert(own.stations.some(s=>s.node_num===OLD&&s.station_name==='Old Mill Creek'));
+ assert(own.stations.some(s=>s.node_num===OLD&&s.station_name==='Castle Valley 1'));
  for(const id of [MOM,OLD]){
   const res=await req(rpath+'?node='+id,true);assert.equal(res.status,200);
   const data=await res.json();assert(data.readings.some(r=>r.node_num===id));

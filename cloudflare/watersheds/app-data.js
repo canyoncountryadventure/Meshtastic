@@ -15,8 +15,11 @@ const correctMoabWiredTemperature=r=>{
  return {...r,temperature_c,temperature_raw_c:r.temperature_c,temperature_offset_c:MOAB_WIRED_TEMPERATURE_OFFSET_C,metrics};
 };
 const publicAirReading=r=>{const metrics={source:'heltec_wired'};for(const key of ['relative_humidity','pm1_ug_m3','pm25_ug_m3','pm10_ug_m3'])if(typeof r.metrics?.[key]==='number'&&Number.isFinite(r.metrics[key]))metrics[key]=r.metrics[key];return {id:r.id,node_num:r.node_num,station_name:'Moab',observed_at:r.observed_at,received_at:r.received_at,telemetry_type:'air_quality',temperature_c:r.temperature_c,...(r.temperature_offset_c!==undefined?{temperature_offset_c:r.temperature_offset_c}:{}),metrics,radio:{}};};
-const PRIVATE_LABELS=new Map([[4241345683,"Mom's Radio"],[1683604927,'Old Mill Creek']]);
-const DYP_STATIONS=[{node_num:1439303287,station_name:'DYP 1'},{node_num:1668198402,station_name:'DYP 2'}].map(s=>({...s,waterbody:'',station_type:'distance',rating_curve:null}));
+const PRIVATE_LABELS=new Map([[4241345683,"Mom's Radio"],[1683604927,'Castle Valley 1']]);
+const DYP_STATIONS=[{node_num:1439303287,station_name:'Castle Valley 2'},{node_num:1668198402,station_name:'DYP 2'}].map(s=>({...s,waterbody:'',station_type:'distance',rating_curve:null}));
+// The moved radio's old Power Dam measurements and rating stay archived in D1.
+const CASTLE_VALLEY_REPURPOSE_AT='2026-12-07T00:00:00Z';
+const currentCastleValley=r=>Number(r.node_num)!==1683604927||Date.parse(r.observed_at)>=Date.parse(CASTLE_VALLEY_REPURPOSE_AT);
 export async function privateStationLabels(db){
  return (await stations(db,true)).filter(s=>privateStation(s.node_num)).map(({node_num,station_name})=>({node_num,station_name}));
 }
@@ -43,7 +46,7 @@ async function dypFeed(db,node,cutoff,bucket){
 const TYPES=['environment','device','mx2001','mx2501','water_distance','soil','rock_test','rugged_troll','air_quality'];
 export async function stations(db,includePrivate=false,includePublicAir=false){
  return (await all(db,'SELECT node_num,station_name,waterbody,station_type,rating_curve FROM creek_stations WHERE enabled=1 OR (?=1 AND node_num=1683604927) ORDER BY station_name',Number(includePrivate)))
-  .filter(s=>includePrivate||!privateStation(s.node_num)||(includePublicAir&&publicAirStation(s.node_num))).map(s=>!includePrivate&&publicAirStation(s.node_num)?{node_num:s.node_num,station_name:'Moab',waterbody:'Moab',station_type:'air',rating_curve:null}:({...s,station_name:PRIVATE_LABELS.get(Number(s.node_num))||s.station_name,rating_curve:s.rating_curve?parse(s.rating_curve):null}));
+  .filter(s=>includePrivate||!privateStation(s.node_num)||(includePublicAir&&publicAirStation(s.node_num))).map(s=>!includePrivate&&publicAirStation(s.node_num)?{node_num:s.node_num,station_name:'Moab',waterbody:'Moab',station_type:'air',rating_curve:null}:({...s,station_name:PRIVATE_LABELS.get(Number(s.node_num))||s.station_name,rating_curve:Number(s.node_num)!==1683604927&&s.rating_curve?parse(s.rating_curve):null}));
 }
 export async function readData(db,hours=168,includePrivate=false,node=null,dypDb=null){
  const main=await stations(db,includePrivate,true),list=dypDb?[...main,...DYP_STATIONS]:main,ids=main.map(s=>s.node_num);
@@ -69,7 +72,7 @@ export async function readData(db,hours=168,includePrivate=false,node=null,dypDb
   dypFeed(dypDb,node,cutoff,bucket)
  ]);
  const curves=list.filter(s=>s.rating_curve?.active===true).map(s=>({...s.rating_curve,node_num:s.node_num}));
- const rate=rows=>rateReadings(rows.map(decodeReading).filter(currentStationReading),curves).map(correctMoabWiredTemperature).map(r=>PRIVATE_LABELS.has(Number(r.node_num))?{...r,station_name:PRIVATE_LABELS.get(Number(r.node_num))}:r).map(r=>!includePrivate&&publicAirStation(r.node_num)?publicAirReading(r):r);
+ const rate=rows=>rateReadings(rows.map(decodeReading).filter(currentStationReading).filter(currentCastleValley),curves).map(correctMoabWiredTemperature).map(r=>PRIVATE_LABELS.has(Number(r.node_num))?{...r,station_name:PRIVATE_LABELS.get(Number(r.node_num))}:r).map(r=>!includePrivate&&publicAirStation(r.node_num)?publicAirReading(r):r);
  const seen=new Set(),sensor_events=events.filter(e=>{if(seen.has(e.sensor))return false;seen.add(e.sensor);return true;});
  const cc01_polling=controls?Object.fromEntries(Object.entries(controls).map(([k,v])=>[k,k.endsWith('_enabled')&&v!==null?Boolean(v):v])):null;
  return {stations:list.map(s=>({...s,rating_curve:s.rating_curve?.active===true?s.rating_curve:null})),readings:[...rate(history),...dyp.history].sort((a,b)=>b.observed_at.localeCompare(a.observed_at)),latest:[...rate(latest),...dyp.latest],recent:[...rate(recent),...dyp.recent],
