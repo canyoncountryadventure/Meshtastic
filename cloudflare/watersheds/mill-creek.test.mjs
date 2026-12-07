@@ -51,9 +51,11 @@ test('replacement accepts both HOBO types and exposes only post-deployment readi
  const ph=await (await appFetch(new Request(env.APP_ORIGIN+'/api/pack-creek-ph?node='+node+'&hours=8760'),env,{})).json();
  assert.equal(ph.latest.ph,7.4);assert.equal(ph.readings.length,1);
  const cv3=647393146;
- await env.DB.prepare("INSERT INTO creek_observations(source_id,node_num,station_name,observed_at,received_at,telemetry_type,metrics) VALUES(?,?,?,?,?,'mx2501',?)").bind(9007,cv3,'Castle Valley 3',after,after,JSON.stringify({ph:8.12})).run();
+ const cv3Packet={from:cv3,type:'mx2501',packet_id:9007,observed_at:after,payload:{protocol:1,logger_model:'MX2501',logger_mac:'E4:62:55:EF:45:37',sequence:17,ph:8.39,temperature_c:4.64,electrode_mv:-90.44}};
+ await storeNativePackets(env.DB,(await normalizePackets(cv3Packet)).rows);
+ await assert.rejects(normalizePackets({...cv3Packet,packet_id:9008,payload:{...cv3Packet.payload,logger_mac:'AA:BB:CC:DD:EE:FF'}}),/Invalid MX2501/);
  const cv3Ph=await (await appFetch(new Request(env.APP_ORIGIN+'/api/pack-creek-ph?node='+cv3+'&hours=8760'),env,{})).json();
- assert.equal(cv3Ph.latest.ph,8.12);
+ assert.equal(cv3Ph.latest.ph,8.39);
  assert(!PRIVATE_STATION_IDS.includes(node));assert(PRIVATE_STATION_IDS.includes(647393146));
  const publicData=filterPrivateTelemetry({stations:[{node_num:node}],readings:[{node_num:node,observed_at:before},{node_num:node,observed_at:after},{node_num:647393146,observed_at:after}]});
  assert.equal(publicData.stations.length,1);assert.equal(publicData.readings.length,1);
@@ -62,6 +64,6 @@ test('frontend maps replacement to MX2001/pH water station rather than spare rel
  const source=readFileSync(new URL('../../watersheds/watershed-sensors-20261130-mx2001-flow-v6.js',import.meta.url),'utf8');
  const sites=vm.runInNewContext('('+source.match(/const SITES=(\{.*\});/)[1]+')');
  assert.equal(sites[node].name,'Mill Creek');assert.equal(sites[node].mxOnly,true);assert.equal(sites[node].flow,true);assert.equal(sites[node].radioOnly,undefined);assert.equal(sites[old].name,'Castle Valley 1');assert(!PRIVATE_STATION_IDS.includes(old));
- assert.equal(sites[647393146].hardware,'Seeed XIAO nRF52840');assert.equal(sites[647393146].firmwareTarget,'Seeed HOBO Safe V9');
+ assert.equal(sites[647393146].hardware,'Seeed XIAO nRF52840');assert.equal(sites[647393146].firmwareTarget,'Seeed HOBO Safe V9');assert.equal(sites[647393146].mxOnly,true);
  assert.match(source,/phStation=node=>\[1949224949,1252758033,1683604927,647393146\]/);
 });

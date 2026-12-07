@@ -7,7 +7,7 @@ export const STATIONS = [
   [2740603892, 'Moab'], [2425602407, 'Cottonwood Relay'],
   [2650172798, 'Thousand Lake Mountain'], [4241345683, 'Cottonwood Relay 2'],
   [2004386937, 'Matheson Groundwater'], [3044869407, 'Hidden Valley'],
-  [1252758033, 'Mill Creek'], [647393146, 'Seed Relay 1'],
+  [1252758033, 'Mill Creek'], [647393146, 'Castle Valley 3'],
 ];
 export const PARAMETERS = {
   discharge_cfs: 'Discharge (cfs)', water_level_ft: 'Stage (ft)',
