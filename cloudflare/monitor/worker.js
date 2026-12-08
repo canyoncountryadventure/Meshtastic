@@ -346,7 +346,7 @@ function draw(){let alarm=0,offline=0,normal=0,shown=0;const wrap=$('#stations')
  const card=el('article','card client-station-card'),top=el('div','cardtop');
  const light=el('span','station-light '+(active||down?'red':!live||invalid||links.some(m=>m.battery_percent!=null&&m.battery_percent<=20)?'yellow':'green'));light.title=status;light.setAttribute('aria-label',status);const name=el('div','station-name');name.append(light,el('h3','',station.name));top.append(name,el('span','pill'+(active?' bad':down||invalid?' warn':''),status));card.append(top);
  const radio=links.map(m=>Number(m.node_num));const label=(station.name||'').toLowerCase();
- const target=radio.includes(1252758033)||label.includes('mill creek')?'RAK4631 · RAK Water V12':radio.includes(1683604927)||label.includes('castle valley 1')?'Seeed XIAO nRF52840 · HOBO Safe V9':radio.includes(1439303287)||label.includes('castle valley 2')?'RAK4631 · RAK Water V12':radio.includes(647393146)||label.includes('castle valley 3')?'Seeed XIAO nRF52840 · HOBO Safe V9':radio.includes(1949224949)||label.includes('pack creek')?'RAK4631 · RAK Water V12':null;
+ const target=radio.includes(1252758033)||label.includes('mill creek')?'RAK4631 · RAK Water V12':radio.includes(1683604927)||label.includes('small seed')?'Seeed XIAO nRF52840 · HOBO Safe V9':radio.includes(1439303287)||label.includes('dyp01')?'RAK4631 · RAK Water V12':radio.includes(647393146)||label.includes('castle creek at castleton')?'Seeed XIAO nRF52840 · HOBO Safe V9':radio.includes(1949224949)||label.includes('pack creek')?'RAK4631 · RAK Water V12':null;
  if(target)card.append(el('small','client-card-source','Radio / firmware target: '+target+' · installed version unverified'));
  const values=readValues({measurements_json:station.latest_measurements}),items=[];
  if(profile){for(const c of profile.channels){if(links.length&&['distance_ft','stage_ft'].includes(c.key))continue;if(['ph','mx2501_temperature_f'].includes(c.key)&&/MX\\s*2501/i.test(profile.model||''))continue;if(values[c.key]!=null)items.push([c.label,formatChannel(c,values[c.key])])}if(station.latest_level!=null)items.push(['Level',waterFixed(station.latest_level)]);if(station.latest_battery!=null)items.push(['Battery',station.latest_battery]);if(profile.alarm_enabled)items.push(['Alarm',active?'Active':station.commissioned?'Clear':'Not reported']);}
@@ -420,9 +420,9 @@ $('#mesh-remote-ota').onsubmit=e=>{e.preventDefault();const f=e.currentTarget;co
 
 const dmWatched=[
  [1949224949,'Pack Creek','ultrasonic + MX2001 + MX2501'],[1695962694,'South Cottonwood (lost)','water'],
- [1252758033,'Mill Creek · RAK4631','MX2001 + MX2501'],[1683604927,'Castle Valley 1 · Seeed','MX2001 + MX2501'],[1439303287,'Castle Valley 2 · RAK4631','ultrasonic'],[2004386937,'Matheson Groundwater','MX2001'],
+ [1252758033,'Mill Creek · RAK4631','MX2001 + MX2501'],[1683604927,'Small Seed · Seeed','MX2001 + MX2501'],[1439303287,'DYP01 · RAK4631','ultrasonic'],[2004386937,'Matheson Groundwater','MX2001'],
  [2425602407,'Cottonwood Relay','temperature'],[3044869407,'Hidden Valley','temperature'],
- [1577197109,'Fishlake Hightop','temperature'],[647393146,'Castle Valley 3 · Seeed','MX temperature / MX2001 / MX2501'],
+ [1577197109,'Fishlake Hightop','temperature'],[647393146,'Castle Creek at Castleton · Seeed','MX temperature / MX2001 / MX2501'],
  [2650172798,'Thousand Lake Mountain','temperature'],[4241345683,"Mom's Radio",'temperature']
 ];
 const scheduledStations=dmWatched;
