@@ -2,7 +2,7 @@
 
 ## Castle Valley workspace retirement — December 7, 2026 MST
 
-The standalone Castle Valley workspace is retired from the dashboard navigation and Overview, including its old client and pump hash routes and branded-host default route. The former hostname now opens Overview through the existing Access-protected portal; DNS and authentication are unchanged. Client/site/station records, telemetry, polling, administrative setup and SE Utah Watersheds station visibility remain intact. Overview counts reflect only visible client workspaces. The production Worker was updated with a content-only deployment preserving existing bindings and settings.
+The standalone Castle Valley workspace is retired from the dashboard navigation and Overview, including its old client and pump hash routes and branded-host default route. The dedicated `cces-castlevalley-entry` Worker and `castlevalley.canyoncountryecological.com` custom domain were subsequently deleted, including its managed DNS record and Access destination. Cloudflare readback confirmed their absence; the shared monitor Worker, remaining domains, Access audience, policies and other settings were preserved. Client/site/station records, telemetry, polling, administrative setup and SE Utah Watersheds station visibility remain intact. Overview counts reflect only visible client workspaces. The production Worker was updated with a content-only deployment preserving existing bindings and settings.
 
 ## South Cottonwood replacement — December 7, 2026 MST
 
