@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 
 const source=await readFile(new URL('./worker.js',import.meta.url),'utf8');
-const navigation=source.slice(source.indexOf('function showView(route){'),source.indexOf('let dqRequest=0;'));
+const navigation=source.slice(source.indexOf('function brandedWorkspaceRoute(){'),source.indexOf('let dqRequest=0;'));
 function page(role='admin',hash='#mesh'){
  const nodes=new Map(),calls={watersheds:0,legacy:0,home:0};
  const element=selector=>{if(!nodes.has(selector))nodes.set(selector,{hidden:true,value:'',textContent:''});return nodes.get(selector);};
@@ -41,4 +41,22 @@ test('notification management is located only in the owner Administrative worksp
  assert.match(watershed,/id="watersheds-refresh"/);
  assert.match(admin,/id="admin-notifications" href="\/watershed-app\/notifications"/);
  const client=page('client');client.open('admin');assert.equal(client.element('#admin-view').hidden,true);
+});
+
+test('retired Castle Valley is excluded from navigation, overview cards, and old workspace routes',()=>{
+ const p=page('admin','#client/cv/alarms');
+ p.context.state.clients=[{id:'cv',name:'Castle Valley'},{id:'fish',name:'Fishlake NF'}];
+ assert.deepEqual(Array.from(p.context.visibleWorkspaces(),c=>c.id),['fish']);
+ p.open('client/cv/alarms');assert.equal(p.context.currentView,'home');assert.equal(p.context.location.hash,'#home');
+ p.open('client/cv/pumps');assert.equal(p.context.currentView,'home');
+ p.context.location.hostname='castlevalley.canyoncountryecological.com';
+ assert.equal(p.context.brandedWorkspaceRoute(),'home');
+ p.context.location.hostname='fishlake.canyoncountryecological.com';
+ // The route helper uses clientRoute in the browser; provide the same helper for this VM.
+ p.context.clientRoute=(id,tab='alarms')=>'client/'+id+'/'+tab;
+ assert.equal(p.context.brandedWorkspaceRoute(),'client/fish/alarms');
+ assert.match(source,/for\(const c of visibleWorkspaces\(\)\)\{const b=el\('button'/);
+ assert.match(source,/for\(const c of visibleWorkspaces\(\)\)\{const st=clientStats/);
+ assert.match(source,/visibleIds=new Set\(visibleWorkspaces\(\)/);
+ assert.equal(p.context.state.clients.length,2);
 });
