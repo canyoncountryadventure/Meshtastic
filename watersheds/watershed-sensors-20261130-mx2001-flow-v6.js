@@ -1001,7 +1001,7 @@ function castleHubLatest(rows,type,convert){
 function castleHubReading(label,row,convert,unit,dec=2,fallback='No measurement available',freshHours=3){
  const cell=compareEl('div','castle-hub-reading');const v=row?convert(row):null;
  cell.append(compareEl('span','castle-metric-label',label),compareEl('strong','',v===null?'—':v.toFixed(dec)+' '+unit),compareEl('small','',row?'Observed '+date(row.observed_at):fallback));
- if(row&&Date.now()-Date.parse(row.observed_at)>freshHours*3600000)cell.append(compareEl('span','castle-warning','Last reported · source may be delayed'));
+ if(row&&Date.now()-Date.parse(row.observed_at)>freshHours*3600000){const mx2001Error=Number(row.node_num)===647393146&&row.telemetry_type==='mx2001';const warning=compareEl('span','castle-warning',mx2001Error?'error: needs firmware correction':'Last reported · source may be delayed');if(mx2001Error){warning.style.color='#b42318';warning.style.fontWeight='700';}cell.append(warning);}
  return cell;
 }
 function castleHubRenderCards(){
