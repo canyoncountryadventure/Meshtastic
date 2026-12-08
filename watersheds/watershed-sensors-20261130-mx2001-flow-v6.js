@@ -762,6 +762,7 @@ function syncOwnerStations(unlocked,stations=[]){
  }else if(!unlocked&&group)group.remove();
  styleStationSelector();
  if(!unlocked&&typeof compareState!=='undefined'&&compareState.open){compareView(false);}
+ if(typeof waState!=='undefined'&&waState.open){if(!unlocked)waClose();else waRefreshOptions();}
  if(!unlocked&&PS_STATIONS.includes(state.node)){
   state.node=1949224949;select.value=String(state.node);
   state.readings=[];state.latest=[];state.recent=[];state.allReadings=[];state.allLatest=[];state.allRecent=[];state.trendReadings=[];
@@ -870,6 +871,7 @@ function compareSyncChoices(reset=false){
  $('compareChartTitle').textContent=compareMetrics[compareState.metric].label;
 }
 function compareView(open){
+ if(open&&typeof waState!=='undefined'&&waState.open)waClose(false);
  compareState.open=open;$('castleComparison').hidden=!open;$('castleCompareToggle').setAttribute('aria-expanded',String(open));$('castleCompareToggle').lastChild.textContent=open?' Back to station details':' Compare stations';
  for(const id of ['conditions','record'])$(id).hidden=open;
  const route=document.querySelector('.mesh-route');if(route)route.hidden=open;
@@ -951,7 +953,6 @@ $('compareExport').addEventListener('click',()=>{
  const csv=rows.map(row=>row.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\r\n');const u=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='station-comparison-'+compareState.metric+'-'+compareState.hours+'h.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);
 });
 
-
 /* Castle Creek hub: independent current cards and optional historical overlays. */
 const castleHubStations=[
  {id:647393146,name:'Castle Creek at Castleton',label:'At Castleton',source:'Local HOBO monitoring',color:'#24599a'},
@@ -961,6 +962,7 @@ const castleHubStations=[
 const castleHubIds=new Set(castleHubStations.map(s=>s.id));
 const castleHub={mode:'none',metric:'flow',hours:24,selected:new Set(castleHubIds),current:new Map(),history:new Map(),currentToken:0,historyToken:0,start:0,end:0};
 function castleHubMode(mode){
+ if(typeof waState!=='undefined'&&waState.open)waClose(false);
  castleHub.mode=mode;
  $('castleHub').hidden=mode!=='overview';$('castleHubBack').hidden=mode!=='detail';$('castleCompareToggle').hidden=mode!=='none';
  for(const id of ['conditions','record'])$(id).hidden=mode==='overview';
@@ -1091,6 +1093,185 @@ $('castleHubBack').addEventListener('click',openCastleOverview);
 $('castleHubRefresh').addEventListener('click',castleHubRefresh);
 $('castleHubMetric').addEventListener('change',e=>{castleHub.metric=e.target.value;$('castleHubChartTitle').textContent=compareMetrics[castleHub.metric].label+' comparison';$('castleHubMethod').textContent=compareMetrics[castleHub.metric].method;castleHubRenderChart();});
 document.querySelectorAll('[data-castle-hub-hours]').forEach(b=>b.addEventListener('click',()=>{castleHub.hours=Number(b.dataset.castleHubHours);document.querySelectorAll('[data-castle-hub-hours]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));castleHubLoadHistory();}));
+
+/* Watershed Analytics — no writes, requests use existing authorization-filtered endpoints. */
+const waMetrics={...compareMetrics,battery:{label:'Radio battery',unit:'%',dec:0,gap:4,method:'Device battery percentage only; reported percentage is not measured capacity.'},distance:{label:'Raw sensor distance',unit:'ft',dec:2,gap:3,method:'Valid uncalibrated or calibrated sensor-to-target distance; not interchangeable with water stage.'},groundTemp:{label:'Groundwater temperature',unit:'°F',dec:1,gap:4,method:'Groundwater logger temperatures; keep TROLL and MX2001 installations separate.'}};
+const waState={open:false,token:0,replayTimer:null,cache:new Map(),replay:null};
+const waEl=compareEl,waSvg=compareSvg;
+const waFmt=(v,d=2)=>Number.isFinite(v)?Number(v).toFixed(d):'—';
+const waDay=t=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/Denver',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(t)).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;};
+const waHour=t=>Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/Denver',hour:'2-digit',hourCycle:'h23'}).format(new Date(t)));
+const waDateFmt=t=>Number.isFinite(t)?date(t):'—';
+function waStations(){
+ const a=[...Array.from($('stationSelect').options).filter(o=>o.value!=='castle').map(o=>({id:Number(o.value),name:o.textContent.trim()})),...castleHubStations.map(s=>({id:s.id,name:s.name}))];
+ return [...new Map(a.filter(s=>SITES[s.id]).map(s=>[s.id,s])).values()];
+}
+function waEligible(id,m){const s=SITES[id];if(!s)return false;if(m==='battery')return s.kind!=='gauge';if(m==='distance')return s.kind==='distance'||s.kind==='creek'&&!s.mxOnly;if(m==='groundTemp')return s.kind==='groundwater';return compareEligible(id,m);}
+function waOptions(el,items,preferred){const before=preferred??el.value;el.replaceChildren();for(const [v,t] of items){const o=waEl('option','',t);o.value=String(v);el.append(o);}if(items.some(([v])=>String(v)===String(before)))el.value=String(before);}
+function waRefreshOptions(reset=false){
+ const list=waStations(),current=Number($('waStation').value);
+ waOptions($('waStation'),list.map(s=>[s.id,s.name]),reset&&list.some(s=>s.id===state.node)?state.node:current);
+ if(!$('waStation').value&&list.length)$('waStation').value=String(list[0].id);
+ waOptions($('waYStation'),list.map(s=>[s.id,s.name]),$('waYStation').value||$('waStation').value);
+ for(const [station,metric] of [['waStation','waMetric'],['waYStation','waYMetric']])waOptions($(metric),Object.entries(waMetrics).filter(([m])=>waEligible(Number($(station).value),m)).map(([m,o])=>[m,o.label+' · '+o.unit]),$(metric).value||'flow');
+ $('waMethod').textContent=waMetrics[$('waMetric').value]?.method||'Select a compatible station and parameter.';
+ const root=$('waReplayStations'),prev=new Set(Array.from(root.querySelectorAll('input:checked')).map(x=>Number(x.value)));root.replaceChildren();
+ const eligible=list.filter(s=>waEligible(s.id,$('waMetric').value));
+ for(const s of eligible){const l=waEl('label','compare-station-choice'),i=waEl('input');i.type='checkbox';i.value=String(s.id);i.checked=prev.size?prev.has(s.id):eligible.slice(0,3).some(x=>x.id===s.id);i.addEventListener('change',()=>{if(root.querySelectorAll('input:checked').length>6)i.checked=false;});l.append(i,waEl('span','',s.name));root.append(l);}
+}
+function waStopReplay(){if(waState.replayTimer!==null){clearInterval(waState.replayTimer);waState.replayTimer=null;}}
+function waClear(){waState.token++;waStopReplay();waState.cache.clear();waState.replay=null;document.querySelectorAll('.wa-result').forEach(x=>x.replaceChildren());document.querySelectorAll('[data-wa-run]').forEach(x=>x.disabled=false);}
+function waClose(restore=true){waState.open=false;waClear();$('watershedAnalytics').hidden=true;$('waToggle').setAttribute('aria-expanded','false');$('waToggle').textContent='Watershed Analytics';if(restore){const mode=castleHub.mode;$('castleHub').hidden=mode!=='overview';for(const id of ['conditions','record'])$(id).hidden=mode==='overview';const route=document.querySelector('.mesh-route');if(route)route.hidden=mode==='overview';$('castleCompareToggle').hidden=mode!=='none';}}
+function waOpen(){if(compareState.open)compareView(false);waState.open=true;$('watershedAnalytics').hidden=false;$('waToggle').setAttribute('aria-expanded','true');$('waToggle').textContent='Close Analytics';$('castleHub').hidden=true;for(const id of ['conditions','record'])$(id).hidden=true;const route=document.querySelector('.mesh-route');if(route)route.hidden=true;$('castleCompareToggle').hidden=true;waRefreshOptions(true);}
+function waBounds(h){const end=Math.floor(Date.now()/300000)*300000;return {start:end-h*3600000,end};}
+async function waFetch(id,h){
+ if(!waStations().some(s=>s.id===id))throw Error('Station is not accessible');
+ const key=id+':'+h;if(waState.cache.has(key))return waState.cache.get(key);
+ const promise=(async()=>{const gauge=SITES[id].kind==='gauge',bounds=waBounds(h);
+ let path='/api/watershed-readings?node='+id+'&hours='+h;
+ if(gauge){path=h<=720?path+'&gauge=history':'/api/watershed-readings?node='+id+'&gauge=history&start='+waDay(bounds.start)+'&end='+waDay(bounds.end);}
+ const res=await fetch(path,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(45000)});if(!res.ok)throw Error('Station request HTTP '+res.status);const data=await res.json();if(!data.ok||!Array.isArray(data.readings))throw Error('Invalid station response');return data;})();
+ waState.cache.set(key,promise);try{return await promise;}catch(e){waState.cache.delete(key);throw e;}
+}
+function waSeries(id,m,data,h){
+ const {start,end}=waBounds(h),name=waStations().find(s=>s.id===id)?.name||SITES[id].name,base={id,name,color:'#24599a',data};
+ if(!['battery','distance','groundTemp'].includes(m))return compareSeries(base,m,start,end).map(s=>({...s,label:s.name+' · '+s.source+(s.rating&&s.rating!=='published'?' · rating '+s.rating:'')}));
+ const groups=new Map();for(const r of data.readings||[]){if(Number(r.node_num)!==id)continue;const x=Date.parse(r.observed_at);if(!Number.isFinite(x)||x<start||x>end)continue;let v=null,source='';
+ if(m==='battery'){v=battery(r);source='Device battery';}
+ if(m==='distance'){v=rawDistance(r);source=r.station_epoch==='historical'?'Original ultrasonic':'Ultrasonic';}
+ if(m==='groundTemp'&&['rugged_troll','mx2001'].includes(r.telemetry_type)){v=temp(r);source=r.telemetry_type==='rugged_troll'?'Rugged TROLL 100':'HOBO MX2001';}
+ if(!Number.isFinite(v))continue;const k=source+'|'+(r.station_epoch||'current')+'|'+(r.metrics?.logger_mac||'');
+ if(!groups.has(k))groups.set(k,{...base,source,label:name+' · '+source,points:new Map(),mac:r.metrics?.logger_mac||'',epoch:r.station_epoch||'current'});
+ groups.get(k).points.set(x,{x,y:v,original:v,quality:'',sourceNode:r.source_node_num??id});}
+ return [...groups.values()].map(s=>({...s,points:[...s.points.values()].sort((a,b)=>a.x-b.x)}));
+}
+function waNotice(root,t,warn=false){root.append(waEl('p',warn?'wa-warning':'muted',t));}
+function waTable(root,heads,rows){const box=waEl('div','wa-table'),t=waEl('table'),h=waEl('thead'),tr=waEl('tr');heads.forEach(v=>tr.append(waEl('th','',v)));h.append(tr);t.append(h);const b=waEl('tbody');for(const row of rows){const r=waEl('tr');row.forEach(v=>r.append(waEl('td','',String(v??'—'))));b.append(r);}t.append(b);box.append(t);root.append(box);return box;}
+function waCards(root,items){const g=waEl('div','wa-stat-grid');for(const [label,v] of items){const c=waEl('div','wa-stat');c.append(waEl('small','',label),waEl('strong','',String(v)));g.append(c);}root.append(g);return g;}
+function waPlot(root,series,{xLabel='',yLabel='',time=false,gap=Infinity,scatter=false,cursor=null,axis=null}={}){
+ const all=series.flatMap(s=>s.points).filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y));if(!all.length){waNotice(root,'No qualifying observations.',true);return null;}
+ let xmin=axis?.start??Math.min(...all.map(p=>p.x)),xmax=axis?.end??Math.max(...all.map(p=>p.x)),ymin=Math.min(...all.map(p=>p.y)),ymax=Math.max(...all.map(p=>p.y));if(xmin===xmax){xmin-=time?3600000:1;xmax+=time?3600000:1;}const pad=(ymax-ymin)*.08||Math.max(.1,Math.abs(ymax)*.03);ymin-=pad;ymax+=pad;
+ const W=900,H=300,L=67,R=22,T=18,B=55,X=x=>L+(x-xmin)/(xmax-xmin)*(W-L-R),Y=y=>T+(ymax-y)/(ymax-ymin)*(H-T-B);
+ const wrap=waEl('div','wa-plot'),svg=waSvg('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':yLabel+' versus '+xLabel});svg.append(waSvg('title',{},yLabel+' versus '+xLabel));
+ for(let i=0;i<=4;i++){const y=ymin+(ymax-ymin)*i/4;svg.append(waSvg('line',{x1:L,x2:W-R,y1:Y(y),y2:Y(y),stroke:'#e1e7eb'}),waSvg('text',{x:L-7,y:Y(y)+4,'text-anchor':'end',fill:'#526370','font-size':11},waFmt(y,2)));const x=xmin+(xmax-xmin)*i/4;svg.append(waSvg('text',{x:X(x),y:H-22,'text-anchor':i===0?'start':i===4?'end':'middle',fill:'#526370','font-size':10},time?shortDate(x):waFmt(x,2)));}
+ svg.append(waSvg('text',{x:9,y:12,fill:'#526370','font-size':11},yLabel),waSvg('text',{x:W/2,y:H-5,'text-anchor':'middle',fill:'#526370','font-size':11},xLabel));
+ for(const [i,s] of series.entries()){const color=s.color||compareColors[i%compareColors.length];const points=s.points.filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y));if(!scatter)for(const seg of compareSegments(points,s.gap??gap)){if(seg.length>1)svg.append(waSvg('polyline',{points:seg.map(p=>X(p.x)+','+Y(p.y)).join(' '),fill:'none',stroke:color,'stroke-width':2.2,'stroke-dasharray':s.dash||''}));}for(const p of points){const d=waSvg('circle',{cx:X(p.x),cy:Y(p.y),r:points.length>500?1.6:3,fill:color});d.append(waSvg('title',{},(s.label||s.name||'')+' · '+(time?waDateFmt(p.x):waFmt(p.x))+' · '+waFmt(p.y)));svg.append(d);}}
+ const line=waSvg('line',{x1:X(cursor??xmin),x2:X(cursor??xmin),y1:T,y2:H-B,stroke:'#8d3c42','stroke-width':2,'stroke-dasharray':'5 3',visibility:cursor===null?'hidden':'visible'});svg.append(line);wrap.append(svg);root.append(wrap);
+ const legend=waEl('div','castle-legend');series.forEach((s,i)=>{const k=waEl('span','castle-legend-item'),sw=waEl('i','castle-swatch');sw.style.background=s.color||compareColors[i%compareColors.length];k.append(sw,waEl('span','',s.label||s.name||'Series'));legend.append(k);});root.append(legend);return {cursor:t=>{line.setAttribute('x1',X(t));line.setAttribute('x2',X(t));line.setAttribute('visibility','visible');}};
+}
+function waMedian(v){return compareMedian(v);}
+function waMean(v){return v.length?v.reduce((a,b)=>a+b,0)/v.length:NaN;}
+function waRank(v){const a=v.map((x,i)=>({x,i})).sort((a,b)=>a.x-b.x),out=[];for(let i=0;i<a.length;){let j=i+1;while(j<a.length&&a[j].x===a[i].x)j++;for(let k=i;k<j;k++)out[a[k].i]=(i+j+1)/2;i=j;}return out;}
+function waRegression(x,y){if(x.length<3||x.length!==y.length)return null;const mx=waMean(x),my=waMean(y),xx=x.reduce((s,v)=>s+(v-mx)**2,0),yy=y.reduce((s,v)=>s+(v-my)**2,0),xy=x.reduce((s,v,i)=>s+(v-mx)*(y[i]-my),0);if(xx<=0||yy<=0)return null;const r=Math.max(-1,Math.min(1,xy/Math.sqrt(xx*yy))),slope=xy/xx;return {r,r2:r*r,slope,intercept:my-slope*mx};}
+function waBins(points,step){const a=new Map();for(const p of points){const k=Math.floor(p.x/step);if(!a.has(k))a.set(k,[]);a.get(k).push(p.y);}return new Map([...a].map(([k,v])=>[k,waMedian(v)]));}
+function waPairs(a,b,lag=0){const x=[],y=[],t=[];for(const [k,v] of a)if(b.has(k+lag)){x.push(v);y.push(b.get(k+lag));t.push(k);}return{x,y,t};}
+function waPick(root,series,label){if(!series.length){waNotice(root,'No '+label+' series in this window.',true);return null;}if(series.length>1)waNotice(root,'Using the series with the most qualifying observations for '+label+'. Other instruments/ratings are not pooled.');return [...series].sort((a,b)=>b.points.length-a.points.length)[0];}
+function waSampleNote(root,h,data){if(h>=2160||data?.sample_interval_hours)waNotice(root,'Long-range local records may be sampled (one record per '+(data?.sample_interval_hours|| (h>=8760?24:6))+' h bucket). Counts and extrema are for returned observations, not full-resolution records.',true);if(data?.gauge_errors?.length)waNotice(root,'One or more external state series were unavailable.',true);}
+async function waLab(root,id,m,h,check){
+ const yid=Number($('waYStation').value),ym=$('waYMetric').value,split=$('waSplit').value;
+ const [a,b]=await Promise.all([waFetch(id,h),waFetch(yid,h)]);if(!check())return;
+ waSampleNote(root,h,a);const x=waPick(root,waSeries(id,m,a,h),'X'),y=waPick(root,waSeries(yid,ym,b,h),'Y');if(!x||!y)return;
+ if(x.mac&&y.mac&&x.mac===y.mac&&id!==yid)waNotice(root,'The same logger MAC occurs at both stations. These series may not be independent.',true);
+ if(id===yid&&m===ym)waNotice(root,'X and Y are the same parameter at the same station; self-correlation is not independent evidence.',true);
+ const step=Math.max(1,a.sample_interval_hours||0,b.sample_interval_hours||0,h>=8760?24:h>=2160?6:1)*3600000,A=waBins(x.points,step),B=waBins(y.points,step),p=waPairs(A,B),fit=waRegression(p.x,p.y),rank=waRegression(waRank(p.x),waRank(p.y));
+ waNotice(root,'X: '+x.label+' · Y: '+y.label+' · '+(step/3600000)+' h UTC-bin medians. '+p.x.length+' paired bins.');
+ waCards(root,[['Paired bins',p.x.length],['Pearson r',waFmt(fit?.r,3)],['Spearman ρ',waFmt(rank?.r,3)],['Linear R²',waFmt(fit?.r2,3)]]);
+ if(fit){waNotice(root,'Exploratory OLS: Y = '+waFmt(fit.intercept,4)+' + '+waFmt(fit.slope,4)+' × X. Serial dependence and common seasonality can inflate correlation; no causal or significance claim.');waPlot(root,[{label:'Paired bin medians',points:p.x.map((v,i)=>({x:v,y:p.y[i]}))}],{xLabel:waMetrics[m].unit,yLabel:waMetrics[ym].unit,scatter:true});}
+ else waNotice(root,'At least three paired bins with variation in both variables are required.',true);
+ const lags=[];for(let l=-Math.floor(24*3600000/step);l<=Math.floor(24*3600000/step);l++){const p=waPairs(A,B,l),f=waRegression(p.x,p.y);if(p.x.length>=8&&f)lags.push({x:l*step/3600000,y:f.r,n:p.x.length});}
+ if(lags.length){root.append(waEl('h3','','Lagged correlation'));waPlot(root,[{label:'Pearson r · ≥8 paired bins',points:lags}],{xLabel:'Lag (hours; positive = X earlier)',yLabel:'r'});const best=[...lags].sort((a,b)=>Math.abs(b.y)-Math.abs(a.y))[0];waNotice(root,'Strongest absolute correlation: '+waFmt(best.y,3)+' at '+best.x+' h ('+best.n+' pairs). Exploratory multiple-lag scan; not a travel-time estimate.');}
+ root.append(waEl('h3','','Rolling trend · X series'));
+ const bins=[...A].sort((a,b)=>a[0]-b[0]),windowBins=Math.max(2,Math.ceil(24*3600000/step)),rolling=[];
+ if(step<24*3600000){for(const [k] of bins){const vals=[];for(let j=k-windowBins+1;j<=k;j++)if(A.has(j))vals.push(A.get(j));if(vals.length>=Math.ceil(windowBins/2))rolling.push({x:(k+1)*step,y:waMean(vals)});}
+ if(rolling.length){waNotice(root,'Trailing 24-hour mean of X bin medians; at least half the expected bins required. This is not a time-weighted discharge mean.');waPlot(root,[{label:'X bin medians',color:'#8a9eac',points:bins.map(([k,v])=>({x:(k+1)*step,y:v}))},{label:'24-hour rolling mean',color:'#285e78',points:rolling}],{xLabel:'Mountain Time',yLabel:waMetrics[m].unit,time:true,gap:step/3600000*1.5});}
+ else waNotice(root,'Insufficient bin coverage for a 24-hour rolling mean.');}else waNotice(root,'Daily samples cannot resolve a 24-hour rolling trend; choose a shorter window.');
+ if(split){root.append(waEl('h3','','Before / after '+split));const rows=[];for(const s of [x,y])for(const [label,subset] of [['Before',s.points.filter(p=>waDay(p.x)<split)],['On/after',s.points.filter(p=>waDay(p.x)>=split)]]){const v=subset.map(p=>p.y);rows.push([s.label,label,v.length,waFmt(waMedian(v)),v.length?waFmt(Math.min(...v)):'—',v.length?waFmt(Math.max(...v)):'—']);}waTable(root,['Series','Period','Samples','Median','Minimum','Maximum'],rows);}
+}
+function waEvents(points,threshold,gap=3){
+ const out=[];let current=null;const finish=(clipped)=>{if(!current)return;const a=current.points,peak=a.reduce((p,q)=>q.y>p.y?q:p,a[0]),first=a[0],last=a.at(-1);let integral=0;for(let i=1;i<a.length;i++)integral+=(a[i].x-a[i-1].x)/1000*(a[i].y+a[i-1].y)/2;out.push({first,last,peak,n:a.length,hours:(last.x-first.x)/3600000,rise:peak.x>first.x?(peak.y-first.y)/((peak.x-first.x)/3600000):null,recession:last.x>peak.x?(peak.y-last.y)/((last.x-peak.x)/3600000):null,integral:a.length>=2?integral:null,clipped:clipped||current.clipped,extrap:a.some(p=>p.quality?.startsWith('extrapolated'))});current=null;};
+ for(let i=0;i<points.length;i++){const p=points[i],prev=points[i-1],broken=!prev||p.x-prev.x>gap*3600000;if(broken&&current)finish(true);if(p.y>=threshold){if(!current)current={points:[],clipped:broken};current.points.push(p);}else if(current)finish(false);}if(current)finish(true);return out;
+}
+async function waEventRun(root,id,h,check){
+ if(h>720){waNotice(root,'Choose 7, 14 or 30 days to detect events at available native resolution.',true);return;}
+ const m=$('waEventMetric').value,manual=$('waThreshold').value.trim();if(!waEligible(id,m)){waNotice(root,'This station does not provide the selected event variable.',true);return;}
+ const d=await waFetch(id,h);if(!check())return;waSampleNote(root,h,d);const series=waSeries(id,m,d,h);if(!series.length){waNotice(root,'No calibrated/rated observations are available. No events inferred.',true);return;}
+ for(const s of series){root.append(waEl('h3','',s.label));const vals=s.points.map(p=>p.y),med=waMedian(vals),mad=waMedian(vals.map(v=>Math.abs(v-med))),threshold=manual===''?med+Math.max(3*mad,Math.abs(med)*.25,m==='flow'?.1:.05):Number(manual);if(!Number.isFinite(threshold)){waNotice(root,'Enter a valid threshold.',true);continue;}const e=waEvents(s.points,threshold,waMetrics[m].gap);waCards(root,[['Threshold',waFmt(threshold)+' '+waMetrics[m].unit],['Candidates',e.length],['Observations',s.points.length]]);
+ waPlot(root,[s,{label:'Detection threshold',color:'#b14b43',dash:'5 4',gap:Infinity,points:[{x:s.points[0].x,y:threshold},{x:s.points.at(-1).x,y:threshold}]}],{xLabel:'Mountain Time',yLabel:waMetrics[m].unit,time:true,gap:waMetrics[m].gap});waNotice(root,'Event candidates require a threshold exceedance; isolated points are retained but lack duration or volume. The table integrates only above-threshold observed intervals, not total storm runoff or baseflow-separated volume.');
+ waTable(root,['Start','Peak time','Peak '+waMetrics[m].unit,'End','Observed span h','Rise /h','Recession /h',...(m==='flow'?['Observed volume ac-ft']:[]),'Quality'],e.map(v=>[waDateFmt(v.first.x),waDateFmt(v.peak.x),waFmt(v.peak.y),waDateFmt(v.last.x),waFmt(v.hours),waFmt(v.rise),waFmt(v.recession),...(m==='flow'?[waFmt(v.integral===null?null:v.integral/43560,3)]:[]),(v.clipped?'Boundary/gap; incomplete':'Observed threshold exit')+(v.extrap?' · extrapolated rating':'')]));}
+}
+function waScale(v,low,high){if(!Number.isFinite(v))return '#e5e9ec';const f=high===low?.5:Math.max(0,Math.min(1,(v-low)/(high-low)));return 'hsl('+Math.round(210-185*f)+' 58% '+Math.round(85-32*f)+'%)';}
+function waDayList(start,end){const out=[];let a=new Date(waDay(start)+'T12:00:00Z'),b=waDay(end);for(let i=0;i<370;i++){const k=a.toISOString().slice(0,10);if(k>b)break;out.push(k);a.setUTCDate(a.getUTCDate()+1);}return out;}
+async function waHeat(root,id,m,h,check){
+ if(h>720){waNotice(root,'Choose 7, 14 or 30 days. Six-hour or daily samples cannot establish hourly patterns.',true);return;}
+ const data=await waFetch(id,h);if(!check())return;waSampleNote(root,h,data);const series=waSeries(id,m,data,h),bounds=waBounds(h);if(!series.length){waNotice(root,'No qualifying observations.',true);return;}
+ if(m==='daily'){waNotice(root,'Published daily means do not resolve diurnal patterns. Use Hydrologic calendar.',true);return;}
+ for(const s of series){root.append(waEl('h3','',s.label));const bins=new Map();for(const p of s.points){const key=waDay(p.x)+'|'+waHour(p.x);if(!bins.has(key))bins.set(key,[]);bins.get(key).push(p.y);}const med=new Map([...bins].map(([k,v])=>[k,waMedian(v)])),vals=[...med.values()],lo=Math.min(...vals),hi=Math.max(...vals);waNotice(root,'Color range: '+waFmt(lo)+' to '+waFmt(hi)+' '+waMetrics[m].unit+' · '+med.size+' populated date/hour cells. Gray = missing. Repeated DST hour pooled.');
+ const box=waEl('div','wa-heat'),table=waEl('table'),head=waEl('tr');head.append(waEl('th','','MT date'));for(let h=0;h<24;h++)head.append(waEl('th','',String(h).padStart(2,'0')));table.append(head);
+ for(const day of waDayList(bounds.start,bounds.end)){const tr=waEl('tr');tr.append(waEl('th','',day));for(let h=0;h<24;h++){const k=day+'|'+h,v=med.get(k),td=waEl('td');td.style.background=waScale(v,lo,hi);td.title=day+' '+h+':00 · '+(Number.isFinite(v)?waFmt(v)+' '+waMetrics[m].unit+' · '+bins.get(k).length+' samples':'No observations');td.setAttribute('aria-label',td.title);tr.append(td);}table.append(tr);}box.append(table);root.append(box);
+ const hours=Array.from({length:24},(_,h)=>{const vals=[...med].filter(([k])=>Number(k.split('|')[1])===h).map(([,v])=>v);return [String(h).padStart(2,'0')+':00',vals.length,waFmt(waMedian(vals))];});waTable(root,['Local hour','Days with observations','Median of date/hour medians'],hours);
+ }
+}
+function waRatingFit(points,offset){const p=points.filter(p=>Number.isFinite(p.h)&&Number.isFinite(p.q)&&p.h>offset&&p.q>0);if(new Set(p.map(v=>v.h)).size<3)return null;const f=waRegression(p.map(v=>Math.log(v.h-offset)),p.map(v=>Math.log(v.q)));if(!f)return null;const a=Math.exp(f.intercept),b=f.slope;if(!Number.isFinite(a)||!Number.isFinite(b)||b<=0)return null;const pred=p.map(v=>a*Math.pow(v.h-offset,b)),rmse=Math.sqrt(waMean(p.map((v,i)=>(v.q-pred[i])**2)));return {a,b,offset,r2:f.r2,rmse,n:p.length};}
+const waRatingQ=(h,c)=>{const a=n(c?.coefficient_a),b=n(c?.exponent_b),offset=n(c?.stage_offset_ft);if(a===null||b===null||offset===null)return null;return h<=offset?0:a*Math.pow(h-offset,b);};
+async function waRating(root,id,h,check){
+ if(SITES[id]?.kind==='gauge'){waNotice(root,'External state gauge: discharge is published by Utah DWRi; no local rating is fitted.');return;}
+ if(SITES[id]?.kind!=='creek'||!SITES[id]?.flow){waNotice(root,'No active stream stage–discharge rating is configured for this station. Historical records from a repurposed instrument are not candidate points.');return;}
+ const offset=Number($('waOffset').value);if(!Number.isFinite(offset)){waNotice(root,'Enter a valid candidate offset.',true);return;}
+ const d=await waFetch(id,168);if(!check())return;
+ const allowed=new Set([id]);if(ownerUnlocked&&SITES[id]?.replacement){for(const r of d.rating_measurements||[])if(Number(r.node_num)!==id&&d.stations?.some(s=>s.node_num===r.node_num&&s.station_type==='creek'&&s.station_name?.includes('(historical)')))allowed.add(Number(r.node_num));}
+ for(const node of allowed){
+ const cat=await fetch('/api/rating-curves?node='+node,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(15000)}).then(async r=>r.ok?await r.json():null).catch(()=>null);if(!check())return;
+ const station=d.stations?.find(s=>Number(s.node_num)===node);root.append(waEl('h3','',node===id?SITES[id].name:'Original installation · historical rating only'));const curve=station?.rating_curve?.active?station.rating_curve:(cat?.curves||[]).find(c=>Number(c.node_num)===node)||null;
+ const rawPoints=[...(cat?.points||[]).filter(p=>Number(p.node_num)===node).map(p=>({...p,rating_curve_version:p.curve_version,included_in_rating:p.included})),...(d.rating_measurements||[]).filter(p=>Number(p.node_num)===node)];const pts=[...new Map(rawPoints.map(p=>[(p.rating_curve_version??p.rating_version??p.curve_version??'new')+'|'+p.stage_ft+'|'+(p.observed_discharge_cfs??p.discharge_cfs??p.final_discharge_cfs),p])).values()].map(p=>({h:n(p.stage_ft),q:n(p.observed_discharge_cfs??p.discharge_cfs),quality:p.point_quality||p.point_type||'unspecified',included:p.included_in_rating===true||p.included_in_rating===1,version:p.rating_curve_version??p.rating_version??'',date:p.measured_at??p.measurement_date??''})).filter(p=>p.h!==null&&p.q!==null&&p.q>=0);
+ const active=curve?pts.filter(p=>p.included&&Number(p.version)===Number(curve.curve_version)):node===id&&SITES[id]?.replacement?pts.filter(p=>p.included&&!p.version):[];const unique=[...new Map(active.map(p=>[p.h+'|'+p.q,p])).values()];
+ if(curve)waCards(root,[['Active version',curve.curve_version],['Coefficient a',waFmt(n(curve.coefficient_a),4)],['Offset ft',waFmt(n(curve.stage_offset_ft),3)],['Exponent b',waFmt(n(curve.exponent_b),4)]]);
+ else waNotice(root,'No active local rating. Candidate fitting requires new field measurements.',true);
+ const fit=waRatingFit(unique,offset);if(fit)waCards(root,[['Candidate a',waFmt(fit.a,4)],['Candidate b',waFmt(fit.b,4)],['Log-space R²',waFmt(fit.r2,4)],['RMSE cfs',waFmt(fit.rmse,3)],['Fit points',fit.n]]);
+ else waNotice(root,'No candidate fit: at least three distinct positive included field stages above the fixed offset and a positive slope are required.');
+ if(pts.length){const min=Math.min(...pts.map(p=>p.h)),max=Math.max(...pts.map(p=>p.h)),grid=Array.from({length:60},(_,i)=>min+(max-min)*i/59),series=[{label:'Field points',color:'#24599a',points:pts.map(p=>({x:p.h,y:p.q}))}];if(curve)series.push({label:'Active V'+curve.curve_version,color:'#087d74',points:grid.map(h=>({x:h,y:waRatingQ(h,curve)})).filter(p=>Number.isFinite(p.y))});if(fit)series.push({label:'Candidate (not installed)',color:'#a35b21',points:grid.map(h=>({x:h,y:h<=offset?0:fit.a*Math.pow(h-offset,fit.b)}))});waPlot(root,series,{xLabel:'Local stage (ft)',yLabel:'Discharge (cfs)',scatter:true});}
+ waTable(root,['Stage ft','Observed Q','Active fitted Q','Active residual Qobs−Qfit','Candidate fitted Q','Version / inclusion','Quality / date'],pts.map(p=>{const pred=curve&&Number(p.version)===Number(curve.curve_version)?waRatingQ(p.h,curve):null,cv=fit&&p.h>offset?fit.a*Math.pow(p.h-offset,fit.b):null;return [waFmt(p.h,3),waFmt(p.q,3),waFmt(pred,3),waFmt(pred===null?null:p.q-pred,3),waFmt(cv,3),(p.version||'new')+' / '+(p.included?'included':'excluded'),p.quality+' '+p.date];}));}
+}
+async function waCalendar(root,id,m,h,check){
+ const d=await waFetch(id,h);if(!check())return;waSampleNote(root,h,d);const ss=waSeries(id,m,d,h),bounds=waBounds(h);if(!ss.length){waNotice(root,'No qualifying observations.',true);return;}
+ for(const s of ss){root.append(waEl('h3','',s.label));const by=new Map();for(const p of s.points){const k=waDay(p.x);if(!by.has(k))by.set(k,[]);by.get(k).push(p.y);}const days=waDayList(bounds.start,bounds.end),values=[...by.values()].map(waMedian),lo=Math.min(...values),hi=Math.max(...values);waNotice(root,by.size+' / '+days.length+' local dates with data. Colors use sample medians ('+waFmt(lo)+' to '+waFmt(hi)+' '+waMetrics[m].unit+'); gray means no observations.');
+ const months=[...new Set(days.map(k=>k.slice(0,7)))];for(const month of months){root.append(waEl('h4','',month));const g=waEl('div','wa-month');['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(x=>g.append(waEl('div','muted',x)));const first=new Date(month+'-01T12:00:00Z');for(let i=0;i<first.getUTCDay();i++)g.append(waEl('div'));const total=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();for(let i=1;i<=total;i++){const k=month+'-'+String(i).padStart(2,'0'),v=by.get(k)||[],med=waMedian(v),cell=waEl('div','wa-day');if(!days.includes(k)){cell.style.opacity='.35';}cell.style.background=waScale(med,lo,hi);cell.tabIndex=0;cell.title=k+' · '+v.length+' samples · median '+waFmt(med)+' · min '+waFmt(v.length?Math.min(...v):null)+' · max '+waFmt(v.length?Math.max(...v):null);cell.append(waEl('b','',String(i)),waEl('span','',v.length?waFmt(med,waMetrics[m].dec):'—'));g.append(cell);}root.append(g);}
+ waTable(root,['Mountain date','Samples','Median','Min','Max'],days.map(k=>{const v=by.get(k)||[];return [k,v.length,waFmt(waMedian(v)),waFmt(v.length?Math.min(...v):null),waFmt(v.length?Math.max(...v):null)];}));}
+}
+function waHealthScore(rows,id,end){
+ const own=rows.filter(r=>Number(r.node_num)===id&&r.station_epoch!=='historical'&&Number.isFinite(Date.parse(r.observed_at))&&Date.parse(r.observed_at)<=end),start=end-168*3600000;
+ const dates=new Set(own.map(r=>Date.parse(r.observed_at)).filter(t=>t>=start).map(t=>Math.min(6,Math.floor((t-start)/86400000))));
+ const newest=own.length?Math.max(...own.map(r=>Date.parse(r.observed_at))):null,age=newest===null?null:(end-newest)/3600000;
+ const b=own.filter(r=>battery(r)!==null&&end-Date.parse(r.observed_at)<=48*3600000).sort((a,b)=>Date.parse(b.observed_at)-Date.parse(a.observed_at))[0],bp=b?battery(b):null;
+ const presence=dates.size/7,fresh=age===null?0:Math.max(0,1-age/48),weight=bp===null?80:100,score=Math.round((50*presence+30*fresh+(bp===null?0:20*bp/100))/weight*100);
+ return {score,days:dates.size,age,battery:bp,newest,n:own.filter(r=>Date.parse(r.observed_at)>=start).length};
+}
+async function waHealth(root,check){
+ const list=waStations(),end=waBounds(168).end,out=[];waNotice(root,'Loading seven-day histories for '+list.length+' authorized stations. External gauge requests do not write to the database.');
+ for(let i=0;i<list.length;i+=4){const batch=await Promise.all(list.slice(i,i+4).map(async s=>{try{const d=await waFetch(s.id,168);const gauge=SITES[s.id].kind==='gauge';const rows=[...(d.readings||[]),...(d.latest||[])].filter(r=>!gauge||r.telemetry_type==='state_gauge_flow'||r.telemetry_type==='state_gauge_stage');const uniq=[...new Map(rows.map(r=>[String(r.id??r.node_num+'|'+r.telemetry_type+'|'+r.observed_at),r])).values()];return {...s,gauge,...waHealthScore(uniq,s.id,end),partial:Boolean(d.gauge_errors?.length)};}catch(e){return {...s,error:true};}}));if(!check())return;out.push(...batch);}
+ const scored=out.filter(x=>!x.error);waCards(root,[['Stations assessed',scored.length+'/'+list.length],['Median score',waFmt(waMedian(scored.map(s=>s.score)),0)],['No recent observations',scored.filter(s=>s.days===0).length]]);
+ waTable(root,['Station','Score /100','Days with data /7','Samples returned','Last observed','Age h','Fresh battery %','Evidence'],out.map(s=>[s.name,s.error?'Unavailable':s.score,s.error?'—':s.days,s.error?'—':s.n,waDateFmt(s.newest),waFmt(s.age,1),waFmt(s.battery,0),s.error?'Request failed; not scored':s.gauge?'External source only'+(s.partial?' · partial response':''):s.battery===null?'Battery unavailable; weights normalized':'Telemetry + battery']));
+ waNotice(root,'Scores use seven rolling 24-hour bins, not expected packet counts. No assumption of equal radio schedules. A successful request with no observations scores zero; a failed request is unscored. Reboot counts, missed packet rate and battery capacity are not inferred.');
+}
+async function waReplay(root,m,h,check){
+ const ids=Array.from($('waReplayStations').querySelectorAll('input:checked')).map(x=>Number(x.value)).filter(id=>waStations().some(s=>s.id===id)&&waEligible(id,m)).slice(0,6);
+ if(!ids.length){waNotice(root,'Select at least one compatible station.',true);return;}
+ const results=await Promise.all(ids.map(async id=>{try{return {id,data:await waFetch(id,h)};}catch{return {id,error:true};}}));if(!check())return;
+ const {start,end}=waBounds(h),series=results.flatMap((r,i)=>r.error?[]:waSeries(r.id,m,r.data,h).map(s=>({...s,color:compareColors[i],sample:r.data.sample_interval_hours||0})));
+ waNotice(root,'Window: '+waDateFmt(start)+' to '+waDateFmt(end)+' · '+results.filter(r=>r.error).length+' failed source request(s).');waSampleNote(root,h);if(!series.length){waNotice(root,'No observations for replay.',true);return;}
+ const controls=waEl('div','wa-replay-controls'),play=waEl('button','','Play'),back=waEl('button','','− step'),next=waEl('button','','+ step'),clock=waEl('strong');for(const b of [play,back,next])b.type='button';controls.append(play,back,next,clock);root.append(controls);
+ const slider=waEl('input','wa-replay-slider');slider.type='range';slider.min='0';const steps=Math.min(1000,Math.max(1,h)),step=(end-start)/steps;slider.max=String(steps);slider.value='0';slider.setAttribute('aria-label','Historical replay time');root.append(slider);
+ const plot=waPlot(root,series,{xLabel:'Mountain Time',yLabel:waMetrics[m].unit,time:true,gap:waMetrics[m].gap,cursor:start,axis:{start,end}}),cards=waEl('div');root.append(cards);
+ function render(){const t=start+Number(slider.value)*step;clock.textContent=waDateFmt(t);plot?.cursor(t);cards.replaceChildren();waTable(cards,['Station / instrument','Last observation','Value '+waMetrics[m].unit,'Age h','Status'],series.map(s=>{const p=s.points.findLast(p=>p.x<=t),age=p?(t-p.x)/3600000:null,stale=age!==null&&age>Math.max(waMetrics[m].gap,s.sample*1.5);return [s.label,p?waDateFmt(p.x):'—',p&&!stale?waFmt(p.y,waMetrics[m].dec):'—',waFmt(age,1),!p?'Not yet observed':stale?'Stale · last value '+waFmt(p.y):'Observed'];}));}
+ slider.addEventListener('input',render);back.onclick=()=>{slider.value=String(Math.max(0,Number(slider.value)-1));render();};next.onclick=()=>{slider.value=String(Math.min(steps,Number(slider.value)+1));render();};play.onclick=()=>{if(waState.replayTimer!==null){waStopReplay();play.textContent='Play';return;}if(Number(slider.value)>=steps)slider.value='0';play.textContent='Pause';waState.replayTimer=setInterval(()=>{if(!check()||Number(slider.value)>=steps){waStopReplay();play.textContent='Play';return;}slider.value=String(Number(slider.value)+1);render();},300);};render();waState.replay={slider};
+}
+async function waRun(tool){
+ if(!waState.open)return;waStopReplay();waState.cache.clear();const token=++waState.token,root=$('wa-'+tool),id=Number($('waStation').value),m=$('waMetric').value,h=Number($('waHours').value),check=()=>waState.open&&token===waState.token&&waStations().some(s=>s.id===id);root.replaceChildren();waNotice(root,'Loading authorized observations…');const button=document.querySelector('[data-wa-run="'+tool+'"]');button.disabled=true;
+ try{const content=waEl('div');switch(tool){case 'lab':await waLab(content,id,m,h,check);break;case 'events':await waEventRun(content,id,h,check);break;case 'heat':await waHeat(content,id,m,h,check);break;case 'rating':await waRating(content,id,h,check);break;case 'calendar':await waCalendar(content,id,m,h,check);break;case 'health':await waHealth(content,check);break;case 'replay':await waReplay(content,m,h,check);break;}if(check())root.replaceChildren(content);}catch(e){if(check()){root.replaceChildren();waNotice(root,'Unable to complete analysis: '+String(e.message||e),true);}}finally{button.disabled=false;}
+}
+$('waToggle').addEventListener('click',()=>waState.open?waClose():waOpen());$('waClose').addEventListener('click',()=>waClose());
+for(const id of ['waStation','waMetric','waYStation','waYMetric','waHours'])$(id).addEventListener('change',()=>{waClear();waRefreshOptions();});
+document.querySelectorAll('[data-wa-run]').forEach(b=>b.addEventListener('click',()=>waRun(b.dataset.waRun)));
+document.querySelectorAll('[data-wa-tool]').forEach(d=>d.addEventListener('toggle',()=>{if(d.open)for(const other of document.querySelectorAll('[data-wa-tool]'))if(other!==d)other.open=false;if(!d.open&&d.dataset.waTool==='replay')waStopReplay();}));
 
 load();
 })();
