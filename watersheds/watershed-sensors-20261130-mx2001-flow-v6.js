@@ -1,6 +1,6 @@
 (() => {
 'use strict';
-const DASHBOARD_BUILD = '20261207-station-locations';
+const DASHBOARD_BUILD = '20261207-castle-comparison';
 const phStation=node=>[1949224949,1252758033,1683604927,647393146].includes(Number(node));
 // Pack Creek sensor firmware installation, field-reported by operator (MST).
 const PACK_FIRMWARE_EVENTS=[
@@ -775,6 +775,77 @@ function syncOwnerStations(unlocked,stations=[]){
   const data=await response.json();syncOwnerStations(data.authenticated===true,data.stations||[]);
  }catch{/* Private stations fail closed. */}
 })();
+
+
+/* Castle Creek comparison: explicit, read-only requests; no gauge persistence. */
+const castleCompareStations=[
+ {id:647393146,label:'At Castleton',name:'Castle Creek at Castleton',source:'Local HOBO monitoring',color:'#24599a'},
+ {id:4294967296,label:'Above Diversion',name:'Castle Creek Above Diversion',source:'Utah DWRi · CVIC DIVERSION (9921)',color:'#087d74'},
+ {id:4294967297,label:'At Daystar Diversion',name:'Castle Creek at Daystar Diversion',source:'Utah DWRi · QUAKIE POND (9920)',color:'#a35b21'}
+];
+let castleCompareHours=24,castleCompareToken=0;
+const castleEl=(tag,cls,content)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(content!==undefined)node.textContent=content;return node;};
+const castleSvg=(tag,attributes,content)=>{const node=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attributes))node.setAttribute(k,String(v));if(content!==undefined)node.textContent=content;return node;};
+function castlePoints(rows,id,start,end){
+ const unique=new Map();
+ for(const r of rows||[]){if(Number(r.node_num)!==id)continue;const x=Date.parse(r.observed_at),y=flow(r);if(Number.isFinite(x)&&x>=start&&x<=end&&y!==null&&y>=0&&(id===647393146?r.telemetry_type==='mx2001':r.telemetry_type==='state_gauge_flow'))unique.set(x,{x,y});}
+ return [...unique.values()].sort((a,b)=>a.x-b.x);
+}
+function castleSegments(points,maxGap=3*3600000){
+ const segments=[];for(const p of points){const last=segments.at(-1);if(!last||p.x-last.at(-1).x>maxGap)segments.push([p]);else last.push(p);}return segments;
+}
+function castleLatest(rows,id,kind){
+ return (rows||[]).filter(r=>Number(r.node_num)===id&&Number.isFinite(Date.parse(r.observed_at))&&(id===647393146?r.telemetry_type==='mx2001':r.telemetry_type===(kind==='flow'?'state_gauge_flow':'state_gauge_stage'))&&(kind==='flow'?flow(r)!==null&&flow(r)>=0:stage(r)!==null)).sort((a,b)=>Date.parse(b.observed_at)-Date.parse(a.observed_at))[0]||null;
+}
+function castleSetView(open){
+ $('castleComparison').hidden=!open;$('castleCompareToggle').setAttribute('aria-expanded',String(open));$('castleCompareToggle').textContent=open?'Back to station details':'Compare Castle Creek stations';
+ for(const id of ['conditions','record'])$(id).hidden=open;
+ const route=document.querySelector('.mesh-route');if(route)route.hidden=open;
+ if(!open)castleCompareToken++;
+}
+function castleRenderCards(results){
+ const root=$('castleCompareCards');root.replaceChildren();
+ for(const s of results){
+  const card=castleEl('article','castle-station-card');card.style.setProperty('--station-color',s.color);
+  card.append(castleEl('p','castle-kicker','CASTLE CREEK'),castleEl('h3','',s.label),castleEl('p','castle-source',s.source));
+  const f=castleLatest(s.data?.latest,s.id,'flow'),h=castleLatest(s.data?.latest,s.id,'stage');
+  const valueBox=castleEl('div','castle-card-value');valueBox.append(castleEl('span','castle-metric-label',s.id===647393146?'Discharge estimate':'Published hourly discharge'),castleEl('strong','',f?value(flow(f))+' cfs':'—'),castleEl('small','',f?'Observed '+date(f.observed_at):s.id===647393146?'No discharge estimate available':'No discharge reading available'));card.append(valueBox);
+  const stageBox=castleEl('div','castle-card-stage');stageBox.append(castleEl('span','castle-metric-label','Local stage'),castleEl('strong','',h?value(stage(h))+' ft':'—'),castleEl('small','',h?'Observed '+date(h.observed_at):'No stage reading available'));card.append(stageBox);
+  if(f&&Date.now()-Date.parse(f.observed_at)>3*3600000)card.append(castleEl('p','castle-warning','Latest discharge is more than 3 hours old.'));
+  if(s.error||s.data?.gauge_errors?.length)card.append(castleEl('p','castle-warning',s.error?'Source unavailable for this request.':'One or more source series unavailable.'));
+  const button=castleEl('button','castle-detail-link','Open station details');button.type='button';button.onclick=()=>{castleSetView(false);$('stationSelect').value=String(s.id);$('stationSelect').dispatchEvent(new Event('change'));};card.append(button);root.append(card);
+ }
+}
+function castleRenderChart(results,start,end){
+ const root=$('castleCompareChart'),legend=$('castleCompareLegend');root.replaceChildren();legend.replaceChildren();
+ const series=results.map(s=>({...s,points:castlePoints(s.data?.readings,s.id,start,end)}));
+ for(const s of series){const item=castleEl('span','castle-legend-item');const swatch=castleEl('i','castle-swatch');swatch.style.background=s.color;item.append(swatch,castleEl('span','',s.label+(s.points.length?' · '+s.points.length+' obs.':' · no discharge data')));legend.append(item);}
+ const all=series.flatMap(s=>s.points);if(!all.length){root.append(castleEl('p','castle-empty','No discharge observations in the selected period. Stage is shown separately on each station card.'));return;}
+ const W=850,H=290,L=64,R=24,T=16,B=48;const max=Math.max(0,...all.map(p=>p.y)),step=max===0?1:Math.pow(10,Math.floor(Math.log10(max/4)))*([1,2,5,10].find(k=>k*Math.pow(10,Math.floor(Math.log10(max/4)))>=max/4)||10),top=Math.max(step,Math.ceil(max/step)*step);
+ const X=t=>L+(t-start)/(end-start)*(W-L-R),Y=v=>H-B-v/top*(H-B-T);
+ const svg=castleSvg('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Discharge in cubic feet per second over time. Gaps remain unconnected.'});svg.append(castleSvg('title',{},'Castle Creek discharge comparison'));
+ for(let i=0;i<=5;i++){const v=top*i/5,y=Y(v);svg.append(castleSvg('line',{x1:L,x2:W-R,y1:y,y2:y,stroke:'#e1e7eb'}),castleSvg('text',{x:L-10,y:y+4,'text-anchor':'end',fill:'#526370','font-size':11},Number(v.toPrecision(4)).toString()));}
+ for(let i=0;i<=4;i++){const t=start+(end-start)*i/4,x=X(t);svg.append(castleSvg('text',{x,y:H-20,'text-anchor':i===0?'start':i===4?'end':'middle',fill:'#526370','font-size':11},shortDate(t)));}
+ svg.append(castleSvg('text',{x:8,y:12,fill:'#526370','font-size':11},'cfs'));
+ for(const s of series){for(const seg of castleSegments(s.points)){if(seg.length>1)svg.append(castleSvg('polyline',{points:seg.map(p=>X(p.x)+','+Y(p.y)).join(' '),fill:'none',stroke:s.color,'stroke-width':2.7,'stroke-linecap':'round','stroke-linejoin':'round'}));for(const p of seg){const dot=castleSvg('circle',{cx:X(p.x),cy:Y(p.y),r:2.6,fill:s.color,stroke:'#fff','stroke-width':.6});dot.append(castleSvg('title',{},s.name+' · '+date(p.x)+' · '+value(p.y)+' cfs'));svg.append(dot);}}}
+ root.append(svg);
+}
+async function castleLoad(){
+ const token=++castleCompareToken,hours=castleCompareHours,end=Math.floor(Date.now()/300000)*300000,start=end-hours*3600000;
+ $('castleCompareStatus').textContent='Loading local measurements and Utah Water Rights observations…';$('castleCompareRefresh').disabled=true;$('castleCompareCards').replaceChildren();$('castleCompareChart').replaceChildren();$('castleCompareLegend').replaceChildren();
+ const results=await Promise.all(castleCompareStations.map(async s=>{try{
+  const path='/api/watershed-readings?node='+s.id+'&hours='+hours+(s.id===647393146?'':'&gauge=history');
+  const res=await fetch(path,{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(35000)});if(!res.ok)throw Error('HTTP '+res.status);const data=await res.json();if(!data.ok||!Array.isArray(data.readings)||!Array.isArray(data.latest))throw Error('Invalid response');return {...s,data};
+ }catch(error){return {...s,error:true};}}));
+ if(token!==castleCompareToken||$('castleComparison').hidden)return;
+ castleRenderCards(results);castleRenderChart(results,start,end);const incomplete=results.filter(s=>s.error||s.data?.gauge_errors?.length).length;
+ $('castleCompareStatus').textContent=(incomplete?'Partial results · '+incomplete+' source(s) reported an issue. ':'')+'Selected range: '+date(start)+' to '+date(end)+' · Mountain Time.';
+ $('castleCompareRefresh').disabled=false;
+}
+$('castleCompareToggle').addEventListener('click',()=>{const open=$('castleComparison').hidden;castleSetView(open);if(open)castleLoad();});
+$('castleCompareRefresh').addEventListener('click',castleLoad);
+document.querySelectorAll('[data-castle-hours]').forEach(b=>b.addEventListener('click',()=>{castleCompareHours=Number(b.dataset.castleHours);document.querySelectorAll('[data-castle-hours]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));castleLoad();}));
+$('stationSelect').addEventListener('change',()=>castleSetView(false));
 
 load();
 })();
