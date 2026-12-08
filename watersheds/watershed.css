@@ -243,3 +243,26 @@
 .castle-station-grid{grid-template-columns:repeat(auto-fit,minmax(215px,1fr))}
 #compareReadout{min-height:1.5em;font-size:12px}
 @media(max-width:700px){#castleCompareToggle{position:static;margin-top:12px}.compare-controls{grid-template-columns:1fr;gap:10px}.compare-station-choice{font-size:12px}.castle-station-grid{grid-template-columns:1fr}}
+
+/* Dedicated Castle Creek landing view */
+#castleHub[hidden],#castleHubBack[hidden],#castleCompareToggle[hidden]{display:none!important}
+#castleHubBack{margin-top:12px;color:#24599a;font-weight:700;border-radius:6px}
+.castle-hub-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.castle-hub-grid .castle-station-card{padding:17px;gap:0}
+.castle-hub-grid .castle-source{margin-bottom:12px;min-height:2em}
+.castle-hub-readings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.castle-hub-reading{border-top:1px solid var(--line);padding:9px 0;display:flex;flex-direction:column;gap:2px;min-width:0}
+.castle-hub-reading strong{font-size:20px;color:var(--station-color);font-variant-numeric:tabular-nums;line-height:1.25}
+.castle-hub-reading small{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+.castle-hub-reading .castle-warning{font-size:10px;margin:1px 0}
+.castle-hub-grid .castle-detail-link{padding-top:14px}
+.castle-hub-status{font-size:12px;margin:8px 0}
+.castle-hub-chart-controls{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:15px 0 8px}
+.castle-hub-choices{display:flex;gap:7px;flex-wrap:wrap}
+.castle-hub-choice{display:inline-flex;align-items:center;gap:6px;padding:7px 9px;border:1px solid var(--line);border-radius:6px;color:var(--ink);font-size:12px;background:white;cursor:pointer}
+.castle-hub-choice:has(input:checked){border-color:var(--station-color);background:#f5f8fa}
+.castle-hub-choice input{accent-color:var(--station-color);width:16px;height:16px;margin:0}
+.castle-hub-metric{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}
+.castle-hub-metric select{font:inherit;border:1px solid #bfcdd5;border-radius:5px;padding:8px;background:white;color:var(--ink)}
+#castleHubReadout{font-size:12px;min-height:1.5em}
+@media(max-width:760px){.castle-hub-grid{grid-template-columns:1fr}.castle-hub-reading strong{font-size:21px}.castle-hub-chart-controls{align-items:flex-start;flex-direction:column}}
