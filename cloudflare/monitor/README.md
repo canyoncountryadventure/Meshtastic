@@ -1,5 +1,15 @@
 # CCES monitor watershed integration
 
+## Station identity update — December 7, 2026 (MST)
+
+| Current display name | Previous display name | Node ID | Decimal node number |
+| --- | --- | --- | ---: |
+| Castle Creek at Castleton | Castle Valley 3 | `!26966f7a` | 647393146 |
+| Small Seed | Castle Valley 1 | `!6459c5bf` | 1683604927 |
+| DYP01 | Castle Valley 2 | `!55ca0677` | 1439303287 |
+
+Display names changed only; node identity, telemetry history, rating configuration, polling modes and intervals, and public/private visibility remain unchanged. Existing Heltec V20 R14 radio command aliases such as `CV3` remain valid; use `POLL CV3 READ ALL` or `SCHED 1 CV3 1HR HOBO` as documented. The rename does not require a firmware flash. The Castle Valley client/workspace and Castleton site name are unchanged.
+
 `worker.js` preserves the deployed CCES dashboard, client workspaces, Cloudflare Access authentication, firmware controls and device polling controls. The watershed overview and Pack Creek pH chart read the native watershed D1 database. They no longer query Neon or Vercel. This is a server deployment; no radio flash is required.
 
 `watershed-feed.js` rejects every identity except an authenticated administrator before accessing the watershed database. Private stations remain administrator-only, and responses use `Cache-Control: no-store`. Client workspace permissions continue to use the existing monitor database. The SE Utah Watersheds tab opens the full original watershed dashboard immediately: station selector, independent reading cards, discharge/temperature/pH/battery charts, time ranges, historical measurements, rating tables, CSV downloads, water quality and mesh routes. The duplicate summary-card page and unassigned DYP sensor panel were removed. Switching away and back retains the current station and chart range. Saved legacy `#mesh` links are normalized to `#watersheds` before the first view renders; the DYP-only screen cannot masquerade as the watershed tab. `watershed-view.js` owns only this dashboard frame, so background portfolio responses cannot replace it with another network's sensor cards. `watershed-dashboard.js` serves those details through `/watershed-app/` after administrator authorization. It forwards an internal owner session to the native service, validates mutation origins and strips internal cookies from responses. Clients cannot access that route.
