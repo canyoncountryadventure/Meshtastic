@@ -555,7 +555,7 @@ function clientStats(clientId){
 }
 function renderWorkspaceNav(){
  const nav=$('#workspace-nav');nav.replaceChildren();
- for(const c of state.clients){const b=el('button','',c.name==='Fishlake NF'?'Fishlake':c.name);b.type='button';b.dataset.view=clientRoute(c.id);nav.append(b)}
+ for(const c of visibleWorkspaces()){const b=el('button','',c.name==='Fishlake NF'?'Fishlake':c.name);b.type='button';b.dataset.view=clientRoute(c.id);nav.append(b)}
  document.querySelectorAll('[data-owner]').forEach(b=>b.hidden=me?.role!=='admin');markWorkspaceNav()
 }
 function markWorkspaceNav(){
@@ -566,15 +566,16 @@ function markWorkspaceNav(){
  })
 }
 function updateHomeLift(){
- $('#home-clients').textContent=state.clients.length;$('#home-lifts').textContent=state.stations.length;$('#home-lifts-note').textContent=state.stations.filter(stationLive).length+' with received telemetry';
- const alerts=state.alerts.length;$('#home-alerts').textContent=alerts;$('#home-alerts').classList.toggle('workspace-alert',alerts>0);
+ const visibleIds=new Set(visibleWorkspaces().map(c=>c.id)),visibleStations=state.stations.filter(s=>visibleIds.has(s.client_id));
+ $('#home-clients').textContent=visibleIds.size;$('#home-lifts').textContent=visibleStations.length;$('#home-lifts-note').textContent=visibleStations.filter(stationLive).length+' with received telemetry';
+ const alerts=state.alerts.filter(a=>visibleIds.has(a.client_id)).length;$('#home-alerts').textContent=alerts;$('#home-alerts').classList.toggle('workspace-alert',alerts>0);
  const grid=$('#home-workspaces');grid.replaceChildren();
  if(me?.role==='admin'){
   const primary=watershedSummary;
   const values=[['Watershed stations',primary?primary.stations.length:'—']];
   grid.append(workspaceCard('Environmental monitoring','SE Utah Watersheds',primary?.public_only?'Public feed only · private summaries temporarily unavailable.':'Stream flow, water temperature, groundwater, water quality and station history.',()=>showView('watersheds'),values))
  }
- for(const c of state.clients){const st=clientStats(c.id);grid.append(workspaceCard('Client workspace',c.name==='Fishlake NF'?'Fishlake NF':c.name,st.awaiting?st.awaiting+' station(s) awaiting commissioning.':'Configured instruments, measurements, alerts and station history.',()=>showView(clientRoute(c.id)),[['Stations',st.stations],['Reporting',st.reporting],['Alarms',st.alerts,st.alerts?'workspace-alert':''],['Offline',st.offline,st.offline?'workspace-warn':'']]))}
+ for(const c of visibleWorkspaces()){const st=clientStats(c.id);grid.append(workspaceCard('Client workspace',c.name==='Fishlake NF'?'Fishlake NF':c.name,st.awaiting?st.awaiting+' station(s) awaiting commissioning.':'Configured instruments, measurements, alerts and station history.',()=>showView(clientRoute(c.id)),[['Stations',st.stations],['Reporting',st.reporting],['Alarms',st.alerts,st.alerts?'workspace-alert':''],['Offline',st.offline,st.offline?'workspace-warn':'']]))}
  if(me?.role==='admin')grid.append(workspaceCard('Owner only','Administrative','Notifications, firmware, auto DM, scheduled polls and client setup.',()=>showView('admin')));
  if(!grid.children.length)grid.append(el('div','empty','No client workspaces assigned.'));
  $('#home-checked').textContent='Checked '+new Date().toLocaleTimeString()
@@ -692,8 +693,8 @@ function refreshPumpSelect(){
 function brandedWorkspaceRoute(){
  const host=location.hostname;
  if(host==='watersheds.canyoncountryecological.com')return me.role==='admin'?'watersheds':'home';
- const name=host==='castlevalley.canyoncountryecological.com'?'Castle Valley':host==='fishlake.canyoncountryecological.com'?'Fishlake NF':null;
- const client=name&&state.clients.find(c=>c.name===name);
+ const name=host==='fishlake.canyoncountryecological.com'?'Fishlake NF':null;
+ const client=name&&visibleWorkspaces().find(c=>c.name===name);
  return client?clientRoute(client.id):'home'
 }
 function showView(route){
@@ -702,9 +703,9 @@ function showView(route){
  let view=route,client=null;
  const parts=String(route||'home').split('/');
  if(parts[0]==='client'&&parts.length===3&&['alarms','pumps'].includes(parts[2])){
-  client=state.clients.find(c=>c.id===parts[1]);view=client?(parts[2]==='pumps'?'pumps':'lift'):'home'
+  client=visibleWorkspaces().find(c=>c.id===parts[1]);view=client?(parts[2]==='pumps'?'pumps':'lift'):'home'
  }else if(['lift','pumps'].includes(view)){
-  client=state.clients.find(c=>c.name==='Fishlake NF')||state.clients[0];if(!client)view='home'
+  client=visibleWorkspaces().find(c=>c.name==='Fishlake NF')||visibleWorkspaces()[0];if(!client)view='home'
  }
  if(!['home','watersheds','mesh','lift','pumps','admin','setup','firmware','dm'].includes(view))view='home';
  if(['watersheds','mesh','admin','setup','firmware','dm'].includes(view)&&me.role!=='admin')view='home';
@@ -729,6 +730,8 @@ function showView(route){
  const hash=activeClient?clientRoute(activeClient,view==='pumps'?'pumps':'alarms'):view;
  if(location.hash!=='#'+hash)history.replaceState(null,'','#'+hash)
 }
+// Retired Castle Valley workspace: retain underlying station/admin data, but expose no workspace route.
+function visibleWorkspaces(){return state.clients.filter(c=>c.name!=='Castle Valley')}
 let dqRequest=0;
 async function loadQuality(){
  if(me?.role!=='admin')return;
