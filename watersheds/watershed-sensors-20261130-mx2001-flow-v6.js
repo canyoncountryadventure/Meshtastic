@@ -394,12 +394,6 @@ function ensureMeasurementMarkup(){
    table.closest('.table-scroll')?.insertAdjacentElement('afterend',pager);
   }
  }
- if(!$('stationSubtitle')&&$('stationTitle')){
-  const subtitle=document.createElement('p');
-  subtitle.id='stationSubtitle';
-  subtitle.className='station-location';
-  $('stationTitle').insertAdjacentElement('afterend',subtitle);
- }
 }
 function renderSensorDiagnostics(){
  for(const [kind,type,ids] of [['water','water_distance',['cc01WaterWarning']],
