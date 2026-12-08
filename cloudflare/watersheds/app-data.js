@@ -16,8 +16,8 @@ const correctMoabWiredTemperature=r=>{
  return {...r,temperature_c,temperature_raw_c:r.temperature_c,temperature_offset_c:MOAB_WIRED_TEMPERATURE_OFFSET_C,metrics};
 };
 const publicAirReading=r=>{const metrics={source:'heltec_wired'};for(const key of ['relative_humidity','pm1_ug_m3','pm25_ug_m3','pm10_ug_m3'])if(typeof r.metrics?.[key]==='number'&&Number.isFinite(r.metrics[key]))metrics[key]=r.metrics[key];return {id:r.id,node_num:r.node_num,station_name:'Moab',observed_at:r.observed_at,received_at:r.received_at,telemetry_type:'air_quality',temperature_c:r.temperature_c,...(r.temperature_offset_c!==undefined?{temperature_offset_c:r.temperature_offset_c}:{}),metrics,radio:{}};};
-const STATION_LABELS=new Map([[4241345683,"Mom's Radio"],[1683604927,'Castle Valley 1'],[647393146,'Castle Valley 3']]);
-const DYP_STATIONS=[{node_num:1439303287,station_name:'Castle Valley 2'},{node_num:1668198402,station_name:'DYP 2'}].map(s=>({...s,waterbody:'',station_type:'distance',rating_curve:null}));
+const STATION_LABELS=new Map([[4241345683,"Mom's Radio"],[1683604927,'Small Seed'],[647393146,'Castle Creek at Castleton']]);
+const DYP_STATIONS=[{node_num:1439303287,station_name:'DYP01'},{node_num:1668198402,station_name:'DYP 2'}].map(s=>({...s,waterbody:'',station_type:'distance',rating_curve:null}));
 export async function privateStationLabels(db){
  return (await stations(db,true)).filter(s=>privateStation(s.node_num)).map(({node_num,station_name})=>({node_num,station_name}));
 }
