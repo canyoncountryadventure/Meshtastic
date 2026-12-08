@@ -73,6 +73,6 @@ export function temperatureAlertText(rule, value, observedAt) {
   const f = c => (Number(c) * 9 / 5 + 32).toFixed(1) + ' °F';
   return {
     subject: `${rule.station_name} alert: Temperature ${f(value)} (${rule.direction} ${f(rule.threshold)})`,
-    body: `${rule.station_name}\nTemperature: ${f(value)}\nThreshold: ${rule.direction} ${f(rule.threshold)}\nMeasured: ${new Date(observedAt).toISOString()}\nDashboard: https://meshtastic-ecru.vercel.app/\n`,
+    body: `${rule.station_name}\nTemperature: ${f(value)}\nThreshold: ${rule.direction} ${f(rule.threshold)}\nMeasured: ${new Date(observedAt).toISOString()}\n`,
   };
 }
