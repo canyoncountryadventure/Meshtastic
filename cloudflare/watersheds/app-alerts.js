@@ -2,6 +2,7 @@ import {rateReading} from '../../lib/watershed-rating.js';
 import {readingValue,temperatureAlertText} from './rule-values.js';
 import {ApiError,all,first,run,decodeReading,decodeRule,parse,now} from './app-common.js';
 import {stations} from './app-data.js';
+import {alertDashboardUrl} from './rules.js';
 export async function sendEmail(env,to,subject,text,idempotencyKey){
  if(env.ALERTS_ENABLED!=='true')throw new ApiError('Email delivery is disabled in this environment',503);
  if(!env.EMAIL_PROVIDER_KEY||!env.EMAIL_SENDER)throw new ApiError('Email delivery unavailable',503);
@@ -21,8 +22,7 @@ function alertText(rule,reading,value,curve,origin){
   const rated=rateReading(reading,curve);
   body+=`Stage: ${reading.metrics.water_level_ft} ft\nRating curve: v${rated.rating_curve_version}; ${rated.discharge_rating_status}\nDischarge is estimated from stage.\n`;
  }
- body=body.replace('https://meshtastic-ecru.vercel.app/',origin+'/');
- if(!body.includes('Dashboard:'))body+='Dashboard: '+origin+'/\n';
+ if(!body.includes('Dashboard:'))body+='Dashboard: '+alertDashboardUrl(rule)+'\n';
  return {subject:'Moab Watersheds: '+subject,body};
 }
 export async function evaluateQueue(env,limit=50){
@@ -50,7 +50,7 @@ export async function evaluateOffline(env){
   const age=Math.max(0,(Date.now()-time)/3600000),offline=age>=rule.threshold;
   if(Boolean(rule.active)===offline)continue;
   const subject=`Moab Watersheds: ${rule.station_name} has not delivered telemetry for ${rule.threshold} hours`;
-  const body=`${rule.station_name} has not delivered telemetry for ${age.toFixed(1)} hours.\nAlert threshold: ${rule.threshold} hours.\nLast received packet: ${new Date(time).toISOString()}\nThis email is sent once per outage and resets after new telemetry is received.\nDashboard: ${env.APP_ORIGIN}/watershed\n`;
+  const body=`${rule.station_name} has not delivered telemetry for ${age.toFixed(1)} hours.\nAlert threshold: ${rule.threshold} hours.\nLast received packet: ${new Date(time).toISOString()}\nThis email is sent once per outage and resets after new telemetry is received.\nDashboard: ${alertDashboardUrl(rule)}\n`;
   await run(env.DB,'INSERT INTO native_offline_evaluations(rule_id,revision,last_received,offline,subject,body) VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING',rule.id,rule.revision,rule.last_received,Number(offline),subject,body);changed++;
  }
  return {checked:rows.length,changed};
