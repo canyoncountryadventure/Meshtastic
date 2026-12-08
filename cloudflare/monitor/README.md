@@ -1,5 +1,9 @@
 # CCES monitor watershed integration
 
+## Castle Valley workspace retirement — December 7, 2026 MST
+
+The standalone Castle Valley workspace is retired from the dashboard navigation and Overview, including its old client and pump hash routes and branded-host default route. The former hostname now opens Overview through the existing Access-protected portal; DNS and authentication are unchanged. Client/site/station records, telemetry, polling, administrative setup and SE Utah Watersheds station visibility remain intact. Overview counts reflect only visible client workspaces. The production Worker was updated with a content-only deployment preserving existing bindings and settings.
+
 ## South Cottonwood replacement — December 7, 2026 MST
 
 - Active station: **South Cottonwood**, former DYP 2, RAK4631/DYP-A08, `!636eb002` (1668198402). Private view only; automatic 60-minute telemetry continues via the existing DYP ingestion path in `cces-monitor`. No R14 rescue-poll or scheduled-DM support is claimed for this node.
