@@ -1,6 +1,6 @@
 import {ApiError,json,all,first,run,decodeRule,now,parse} from './app-common.js';
 import {owner,ownerCookie,clearOwnerCookie,secureEqual,normalizeEmails,rateLimit} from './app-auth.js';
-import {STATIONS,PARAMETERS,validateRule,storedRule,displayRule,alertDashboardUrl} from './rules.js';
+import {STATIONS,PARAMETERS,validateRule,storedRule,displayRule,alertDashboardUrl,publicAlertAllowed} from './rules.js';
 import {dispatch,latestRuleValue} from './app-alerts.js';
 import {KNOWN_STATIONS} from '../../lib/ingest-packet.js';
 const BATTERY_WINDOWS=[24,168,720,2160];
@@ -54,12 +54,13 @@ export async function admin(request,env,body={}){
  if(['test','station_update'].includes(body.action)){
   const raw=await first(db,'SELECT * FROM alert_rules WHERE id=?',Number(body.id));if(!raw)throw new ApiError('Rule not found',404);
   const rule=decodeRule(raw);if(!rule.recipients.length)throw new ApiError('Save at least one recipient first');
+  if(rule.owner_email&&(!publicAlertAllowed(rule)||rule.recipients.length!==1||rule.recipients[0]!==rule.owner_email))throw new ApiError('Invalid public subscription scope',403);
   if(!env.EMAIL_PROVIDER_KEY)throw new ApiError('Connect the email service first');
   if(env.ALERTS_ENABLED!=='true')throw new ApiError('Email delivery is disabled in this environment',503);
   let subject,content,readingId=null,value,unit;
   if(body.action==='test'){
    const recent=await first(db,"SELECT id FROM alert_deliveries WHERE rule_id=? AND reading_id IS NULL AND julianday(created_at)>julianday('now','-1 minute') LIMIT 1",rule.id);if(recent)throw new ApiError('Wait one minute before another test');
-   subject='Moab Watersheds test: '+rule.station_name;content='Your Moab Watersheds email notifications are connected. This is a test, not a threshold event.';
+   subject='Moab Watersheds test: '+rule.station_name;content='Your Moab Watersheds email notifications are connected. This is a test, not a threshold event.\n\nDashboard: '+alertDashboardUrl(rule)+'\n';
   }else{
    const latest=await latestRuleValue(db,rule);value=latest.value;readingId=latest.reading.id;
    if(rule.parameter==='temperature_c')value=value*9/5+32;
