@@ -975,6 +975,7 @@ function openCastleOverview(){
 }
 function openCastleDetail(id){
  if(!castleHubIds.has(id))return;
+ if(state.busy){$('castleHubCurrentStatus').textContent='Station details are still loading. Select the station again when that request finishes.';return;}
  if(compareState.open)compareView(false);
  $('stationSelect').value='castle';styleStationSelector();castleHubMode('detail');selectStationNode(id);
 }
@@ -1065,7 +1066,7 @@ async function castleHubRefreshCurrent(){
   const phReq=local?castleHubRequest('/api/pack-creek-ph?node='+s.id+'&hours=24',12000).catch(()=>null):Promise.resolve(null);
   // Render the current gauge data independently of slow history or pH.
   const result=await main;if(token!==castleHub.currentToken||castleHub.mode!=='overview')return;
-  castleHub.current.set(s.id,{...prior,...result,loading:false});castleHubRenderCards();
+  const current=castleHub.current.get(s.id)||prior;const merged=result.data?{...result.data,latest:[...(current.data?.latest||[]),...(result.data.latest||[])]}:current.data;castleHub.current.set(s.id,{...current,...result,data:merged,loading:false});castleHubRenderCards();
   if(local){const phData=await phReq;if(token!==castleHub.currentToken||castleHub.mode!=='overview')return;const current=castleHub.current.get(s.id);castleHub.current.set(s.id,{...current,ph:phData||prior.ph});castleHubRenderCards();}
  }));
  if(token===castleHub.currentToken&&castleHub.mode==='overview')$('castleHubCurrentStatus').textContent='Latest available source observations · refreshed '+date(Date.now())+'. Observation times are shown for each value.';
@@ -1079,7 +1080,7 @@ async function castleHubLoadHistory(){
   if(token!==castleHub.historyToken||castleHub.mode!=='overview')return;
   castleHub.history.set(s.id,result);castleHubRenderChart();
   // If a historical response contains a newer current sample, use it.
-  if(result.data){const prior=castleHub.current.get(s.id)||{};const latest=[...(prior.data?.latest||[]),...(result.data.latest||[]),...(result.data.readings||[])];castleHub.current.set(s.id,{...prior,data:{...prior.data,...result.data,latest}});castleHubRenderCards();}
+  if(result.data){const prior=castleHub.current.get(s.id)||{};const latest=[...(prior.data?.latest||[]),...(result.data.latest||[])];castleHub.current.set(s.id,{...prior,data:{...prior.data,...result.data,latest}});castleHubRenderCards();}
  }));
  if(token!==castleHub.historyToken||castleHub.mode!=='overview')return;
  const issues=[...castleHub.history.values()].filter(r=>r.error||r.data?.gauge_errors?.length).length;
