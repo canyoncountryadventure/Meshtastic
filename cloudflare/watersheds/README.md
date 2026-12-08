@@ -1,5 +1,9 @@
 # Native Cloudflare watershed monitoring
 
+## Puff Daddy — December 7, 2026 MST
+
+Private battery-only Heltec V4 client, node `!1ba56484` (463824004). Registered in D1; native device telemetry accepted, other packet types rejected for this node. Dashboard uses the battery-only layout; installed firmware unverified. Public station filters exclude the node. No gateway firmware update or DM polling configuration was made; actual receipt remains unverified.
+
 ## South Cottonwood replacement — December 7, 2026 MST
 
 - Active station: **South Cottonwood**, former DYP 2, RAK4631/DYP-A08, `!636eb002` (1668198402). Private view only; automatic 60-minute telemetry continues via the existing DYP ingestion path in `cces-monitor`. No R14 rescue-poll or scheduled-DM support is claimed for this node.
