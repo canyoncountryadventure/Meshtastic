@@ -183,3 +183,35 @@
  #readingCards .number span{font-size:12px}
  #readingCards .eyebrow{font-size:11px}
 }
+
+
+/* Castle Creek comparison */
+.castle-comparison[hidden],#conditions[hidden],#record[hidden],.mesh-route[hidden]{display:none!important}
+#castleCompareToggle{margin-top:12px;border:1px solid #2c6884;border-radius:7px;color:#24599a;font-weight:700;background:#fff;padding:10px 15px}
+#castleCompareToggle[aria-expanded=true]{background:#24599a;color:#fff}
+.castle-comparison{border-top:1px solid var(--line);padding:24px 0 32px}
+.castle-compare-heading,.castle-chart-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.castle-compare-heading h2{font-size:28px;color:var(--ink);font-weight:700;letter-spacing:-.025em}
+.castle-compare-heading p,.castle-chart-heading p{margin:4px 0}
+.castle-station-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0}
+.castle-station-card{display:flex;flex-direction:column;min-width:0;padding:19px;background:white;border:1px solid var(--line);border-top:4px solid var(--station-color);border-radius:10px;box-shadow:0 2px 7px #1e324609}
+.castle-kicker{font-size:10px;letter-spacing:.1em;font-weight:700;color:var(--station-color);margin:0 0 3px}
+.castle-station-card h3{font-size:18px;font-weight:700}
+.castle-source{font-size:11px;color:var(--muted);margin:4px 0 15px;min-height:2.8em}
+.castle-card-value,.castle-card-stage{display:grid;gap:3px;padding:12px 0;border-top:1px solid var(--line)}
+.castle-metric-label{font-size:11px;color:var(--muted)}
+.castle-card-value strong{font-size:27px;color:var(--station-color);font-variant-numeric:tabular-nums;line-height:1.25}
+.castle-card-stage strong{font-size:19px;font-variant-numeric:tabular-nums}
+.castle-card-value small,.castle-card-stage small{font-size:11px;color:var(--muted)}
+.castle-warning{font-size:11px;color:#875015;margin:5px 0}
+.castle-detail-link{margin-top:auto;align-self:flex-start;color:var(--station-color);font-weight:700;background:#fff;border:0;padding:9px 0 0;text-decoration:underline;text-underline-offset:3px}
+.castle-chart-card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:20px;min-width:0}
+.castle-range,.castle-legend{display:flex;gap:7px;flex-wrap:wrap}
+.castle-range button{border-radius:6px;font-size:12px}
+.castle-legend{gap:14px;margin:12px 0;color:#435363;font-size:12px}
+.castle-legend-item{display:inline-flex;align-items:center;gap:6px}
+.castle-swatch{display:inline-block;width:17px;height:4px;border-radius:2px}
+.castle-chart svg{display:block;width:100%;height:auto;min-height:160px}
+.castle-empty{padding:40px 12px;color:var(--muted);text-align:center;background:#f5f7f8;border-radius:6px}
+.castle-note{font-size:11px;color:var(--muted);border-top:1px solid var(--line);padding-top:12px;margin:12px 0 0;line-height:1.65}
+@media(max-width:700px){.castle-station-grid{grid-template-columns:1fr}.castle-source{min-height:0}.castle-chart-card{padding:12px}.castle-chart{overflow-x:auto}.castle-chart svg{min-width:480px}.castle-compare-heading h2{font-size:24px}}
