@@ -9,7 +9,7 @@
 <script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)}</script>
 
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" defer></script>
-<script src="/watershed-sensors-20261130-mx2001-flow-v6.js?v=20261207-castle-valley-hardware" defer></script>
+<script src="/watershed-sensors-20261130-mx2001-flow-v6.js?v=20261207-instrumentation-summary" defer></script>
 <script src="/water-quality.js?v=20261026-latest-monitoring-date" defer></script>
 <script src="/visitor-count.js?v=20261026" defer></script>
 <style>.pm-indicator{display:inline-block;border-radius:6px;padding:4px 9px;font-size:.77rem;font-weight:750;margin:5px 0;line-height:1.4}.pm-level-0{background:#008000;color:white}.pm-level-1{background:#ffde33;color:#201900}.pm-level-2{background:#ff7e00;color:#201000}.pm-level-3{background:#d00000;color:white}.pm-level-4{background:#8f3f97;color:white}.pm-level-5{background:#7e0023;color:white}.pm-level-none{background:#59636f;color:white}.pm-reference{font-size:.73rem;margin-top:8px;line-height:1.5}.pm-reference summary{cursor:pointer;font-weight:650}.pm-reference p{margin:6px 0}.pm-ref-grid{display:grid;gap:4px;margin-top:8px}.pm-ref-row{display:grid;grid-template-columns:9px minmax(0,1fr) auto;align-items:center;gap:5px}.pm-ref-dot{width:8px;height:8px;border-radius:50%;display:inline-block}.pm-ref-row b{white-space:nowrap;font-variant-numeric:tabular-nums}</style><script defer src="/_vercel/insights/script.js"></script></head>
@@ -19,7 +19,7 @@
 <main id="streamPanel" role="tabpanel" aria-labelledby="streamTab">
 <section class="hero"><p class="eyebrow">Southeastern Utah Watersheds</p><h1>Watershed monitoring</h1><p class="intro">Live and historical stream, groundwater, and environmental observations from sensor and relay stations across southeastern Utah.</p><label class="station-select">Station <select id="stationSelect"><optgroup label="Water and Environmental Sensors"><option value="1949224949">Pack Creek</option><option value="1252758033">Mill Creek</option><option value="2004386937">Matheson Groundwater</option><option value="2740603892">Moab</option><option value="647393146">Castle Creek at Castleton</option><option value="4294967296">Castle Creek Above Diversion</option></optgroup><optgroup label="Radio and Relay Stations"><option value="2425602407">Cottonwood Relay</option><option value="1222051909">Cottonwood Relay 2</option><option value="1577197109">Fishlake Hightop</option></optgroup></select></label></section>
 <section id="conditions" class="conditions">
-<div class="section-title"><div><p class="eyebrow">Latest observations</p><h2 id="stationTitle">Pack Creek</h2><p id="stationSubtitle" class="station-location">Pack Creek above confluence with Mill Creek · 4,020 ft</p></div><button id="refresh" type="button">↻ Refresh readings</button></div>
+<div class="section-title"><div><p class="eyebrow">Latest observations</p><h2 id="stationTitle">Pack Creek</h2></div><button id="refresh" type="button">↻ Refresh readings</button></div>
 <div class="observation-bar"><span id="observationStatus" role="status">Loading creek observations…</span><span>All times Mountain Time</span></div>
 <div id="error" class="error" role="alert" hidden></div>
 <div class="readings" id="readingCards" role="group" aria-labelledby="stationTitle">
