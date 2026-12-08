@@ -1,5 +1,9 @@
 # Native Cloudflare watershed monitoring
 
+## Castle Creek comparison — December 7, 2026 MST
+
+The public and private station selectors group Castleton, Above Diversion and Daystar Diversion together under Castle Creek. The read-only comparison view preserves individual station pages, shows latest discharge and local stage with observation times, and charts available discharge on a common time axis (12 h, 24 h, 7, 14 or 30 days). Missing discharge is not zero; gaps over three hours remain disconnected. Castleton stage is not a substitute for an established discharge rating. External state gauge requests use existing on-demand endpoints and do not persist observations. No radio, polling, database or access changes were made. The deployed asset readback and source-level zero, missing-value, daily-series and gap checks passed; no authenticated visual browser test was performed.
+
 ## Puff Daddy — December 7, 2026 MST
 
 Private battery-only Heltec V4 client, node `!1ba56484` (463824004). Registered in D1; native device telemetry accepted, other packet types rejected for this node. Dashboard uses the battery-only layout; installed firmware unverified. Public station filters exclude the node. No gateway firmware update or DM polling configuration was made; actual receipt remains unverified.
