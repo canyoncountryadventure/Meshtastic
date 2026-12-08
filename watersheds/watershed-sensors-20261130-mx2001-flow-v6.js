@@ -1,6 +1,6 @@
 (() => {
 'use strict';
-const DASHBOARD_BUILD = '20261207-castle-comparison';
+const DASHBOARD_BUILD = '20261207-castle-station-hub';
 const phStation=node=>[1949224949,1252758033,1683604927,647393146].includes(Number(node));
 // Pack Creek sensor firmware installation, field-reported by operator (MST).
 const PACK_FIRMWARE_EVENTS=[
@@ -729,7 +729,8 @@ $('refresh').addEventListener('click',()=>{if(site().kind==='gauge'){gaugeQuery=
 const stationGroupColors={"647393146":"#24599a","1222051909":"#59636e","1252758033":"#236b48","1577197109":"#59636e","1949224949":"#99501b","2004386937":"#7045a0","2425602407":"#59636e","2740603892":"#087581","4294967296":"#24599a","4294967297":"#24599a"};
 function styleStationSelector(){const select=$('stationSelect');for(const opt of select.options){const name=opt.textContent.toLowerCase();const color=stationGroupColors[opt.value]||(name.includes('castle creek')?'#24599a':name.includes('mill creek')?'#236b48':name.includes('pack creek')?'#99501b':name.includes('matheson')?'#7045a0':name.includes('moab')?'#087581':'#59636e');opt.style.color=color;opt.style.backgroundColor='#fff';opt.style.fontWeight='600'}select.style.color=select.selectedOptions[0]?.style.color||'#334155';select.style.fontWeight='600';}
 styleStationSelector();
-$('stationSelect').addEventListener('change',e=>{styleStationSelector();state.node=Number(e.target.value);gaugeQuery=null;gaugeBounds=null;if(site().kind==='gauge'){state.hours=24;state.metric='flow';selectGaugePeriod('24');$('gaugeStatus').textContent='Select a period to load the graph.';}else if(![6,12,24,72,168,336,720,1440,2160,SINCE_INCEPTION_HOURS].includes(state.hours))state.hours=12;syncGaugeControls();if(state.node===1695962694){state.hours=2160;state.metric='stage';}else if(site().replacement){state.hours=2160;state.metric='stage';}state.phLatest=null;state.phReadings=[];state.phError=false;$('phValue').textContent='—';$('phTime').textContent='Loading pH…';if(state.metric==='ph'&&!phStation(state.node))state.metric=site().radioOnly?'battery':['relay','air'].includes(site().kind)?'temp':site().kind==='groundwater'?'elevation':site().flow?'flow':'stage';$('phCard').hidden=!phStation(state.node);document.querySelector('[data-metric="ph"]').hidden=!phStation(state.node);if(site().kind==='groundwater'){state.hours=SINCE_INCEPTION_HOURS;state.metric='elevation';}else if(site().radioOnly){if(state.hours===SINCE_INCEPTION_HOURS)state.hours=12;state.metric='battery';}else if(state.hours===SINCE_INCEPTION_HOURS){state.hours=12;state.metric=['relay','air'].includes(site().kind)?'temp':site().flow?'flow':'stage';}document.querySelectorAll('[data-hours]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.hours)===state.hours)));document.querySelectorAll('[data-metric]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.metric===state.metric)));load();});
+function selectStationNode(id){styleStationSelector();state.node=Number(id);gaugeQuery=null;gaugeBounds=null;if(site().kind==='gauge'){state.hours=24;state.metric='flow';selectGaugePeriod('24');$('gaugeStatus').textContent='Select a period to load the graph.';}else if(![6,12,24,72,168,336,720,1440,2160,SINCE_INCEPTION_HOURS].includes(state.hours))state.hours=12;syncGaugeControls();if(state.node===1695962694){state.hours=2160;state.metric='stage';}else if(site().replacement){state.hours=2160;state.metric='stage';}state.phLatest=null;state.phReadings=[];state.phError=false;$('phValue').textContent='—';$('phTime').textContent='Loading pH…';if(state.metric==='ph'&&!phStation(state.node))state.metric=site().radioOnly?'battery':['relay','air'].includes(site().kind)?'temp':site().kind==='groundwater'?'elevation':site().flow?'flow':'stage';$('phCard').hidden=!phStation(state.node);document.querySelector('[data-metric="ph"]').hidden=!phStation(state.node);if(site().kind==='groundwater'){state.hours=SINCE_INCEPTION_HOURS;state.metric='elevation';}else if(site().radioOnly){if(state.hours===SINCE_INCEPTION_HOURS)state.hours=12;state.metric='battery';}else if(state.hours===SINCE_INCEPTION_HOURS){state.hours=12;state.metric=['relay','air'].includes(site().kind)?'temp':site().flow?'flow':'stage';}document.querySelectorAll('[data-hours]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.hours)===state.hours)));document.querySelectorAll('[data-metric]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.metric===state.metric)));load();}
+$('stationSelect').addEventListener('change',e=>{if(e.target.value==='castle'){openCastleOverview();return;}if(compareState.open)compareView(false);castleHubMode('none');selectStationNode(e.target.value);});
 document.addEventListener('click',e=>{
  if(e.target?.id==='measurementPrev'&&state.measurementPage>0){state.measurementPage--;renderRows();}
  if(e.target?.id==='measurementNext'){const count=state.readings.filter(r=>r.telemetry_type!=='device'||battery(r)!==null||batteryVoltage(r)!==null).length;if((state.measurementPage+1)*state.measurementPageSize<count){state.measurementPage++;renderRows();}}
@@ -801,7 +802,7 @@ function compareEligible(id,m){
  if(m==='airTemp')return s.kind==='air'||s.kind==='relay'&&id!==4241345683;
  return false;
 }
-function compareAvailable(m=compareState.metric){return Array.from($('stationSelect').options).map(o=>({id:Number(o.value),name:o.textContent.trim()})).filter(s=>compareEligible(s.id,m));}
+function compareAvailable(m=compareState.metric){return [...Array.from($('stationSelect').options).filter(o=>o.value!=='castle').map(o=>({id:Number(o.value),name:o.textContent.trim()})),...castleHubStations.map(s=>({id:s.id,name:s.name}))].filter(s=>compareEligible(s.id,m));}
 function compareDefaults(m){
  const list=compareAvailable(m),ids=list.map(s=>s.id);
  if(m==='flow')return [1949224949,4294967296,4294967297,1252758033].filter(id=>ids.includes(id));
@@ -894,7 +895,7 @@ function compareRender(results,start,end){
   if(r.data?.gauge_errors?.length)card.append(compareEl('p','castle-warning','State source reports unavailable series.'));
   if(latest&&end-latest.x>metric.gap*3600000)card.append(compareEl('p','castle-warning','Latest qualifying observation is stale for this comparison.'));
   if(list.some(s=>s.points.some(p=>p.quality.startsWith('extrapolated'))))card.append(compareEl('p','castle-warning','Includes extrapolated rating values.'));
-  const button=compareEl('button','castle-detail-link','Open station details');button.type='button';button.onclick=()=>{compareView(false);$('stationSelect').value=String(r.id);$('stationSelect').dispatchEvent(new Event('change'));};card.append(button);cards.append(card);
+  const button=compareEl('button','castle-detail-link','Open station details');button.type='button';button.onclick=()=>{compareView(false);if(castleHubIds.has(r.id)){openCastleDetail(r.id);return;}$('stationSelect').value=String(r.id);$('stationSelect').dispatchEvent(new Event('change'));};card.append(button);cards.append(card);
   if(!list.length){const tr=compareEl('tr');[r.name,'0','—','—','—','—'].forEach(v=>tr.append(compareEl('td','',v)));body.append(tr);}
  }
  const macs=new Map();for(const s of series){if(s.mac){if(!macs.has(s.mac))macs.set(s.mac,new Set());macs.get(s.mac).add(s.id);}}
@@ -943,12 +944,152 @@ $('castleCompareRefresh').addEventListener('click',compareLoad);
 $('compareMetric').addEventListener('change',e=>{compareState.metric=e.target.value;$('comparePreset').value='';compareSyncChoices(true);compareLoad();});
 $('comparePeriod').addEventListener('change',e=>{compareState.hours=Number(e.target.value);compareLoad();});
 $('comparePreset').addEventListener('change',e=>{const p=e.target.value;if(!p)return;compareState.metric=p==='castle'?'flow':p;$('compareMetric').value=compareState.metric;compareSyncChoices(true);if(p==='castle'){const allowed=new Set(compareAvailable().map(s=>s.id));compareState.selected=[647393146,4294967296,4294967297].filter(id=>allowed.has(id));compareSyncChoices();}compareLoad();});
-$('stationSelect').addEventListener('change',()=>{if(compareState.open)compareView(false);});
+
 $('compareExport').addEventListener('click',()=>{
  const allowed=new Set(compareAvailable().map(s=>s.id));const rows=[['station','node_id','source_node_id','installation','instrument','logger_mac','rating_version','observed_at_UTC','observed_at_Mountain_Time','parameter','value','unit','original_value','baseline_ft','rating_status']];
  for(const s of compareState.series.filter(s=>allowed.has(s.id)))for(const p of s.points)rows.push([s.name,s.id>4294967295?'state-gauge':'!'+s.id.toString(16),p.sourceNode>4294967295?'state-gauge':'!'+Number(p.sourceNode).toString(16),s.epoch,s.source,s.mac,s.rating,new Date(p.x).toISOString(),date(p.x),compareMetrics[compareState.metric].label,p.y,compareMetrics[compareState.metric].unit,p.original,s.baseline,p.quality]);
  const csv=rows.map(row=>row.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\r\n');const u=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='station-comparison-'+compareState.metric+'-'+compareState.hours+'h.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);
 });
+
+
+/* Castle Creek hub: independent current cards and optional historical overlays. */
+const castleHubStations=[
+ {id:647393146,name:'Castle Creek at Castleton',label:'At Castleton',source:'Local HOBO monitoring',color:'#24599a'},
+ {id:4294967296,name:'Castle Creek Above Diversion',label:'Above Diversion',source:'Utah DWRi · CVIC DIVERSION (9921)',color:'#087d74'},
+ {id:4294967297,name:'Castle Creek at Daystar Diversion',label:'At Daystar Diversion',source:'Utah DWRi · QUAKIE POND (9920)',color:'#a35b21'}
+];
+const castleHubIds=new Set(castleHubStations.map(s=>s.id));
+const castleHub={mode:'none',metric:'flow',hours:24,selected:new Set(castleHubIds),current:new Map(),history:new Map(),currentToken:0,historyToken:0,start:0,end:0};
+function castleHubMode(mode){
+ castleHub.mode=mode;
+ $('castleHub').hidden=mode!=='overview';$('castleHubBack').hidden=mode!=='detail';$('castleCompareToggle').hidden=mode!=='none';
+ for(const id of ['conditions','record'])$(id).hidden=mode==='overview';
+ const route=document.querySelector('.mesh-route');if(route)route.hidden=mode==='overview';
+ if(mode!=='overview'){castleHub.currentToken++;castleHub.historyToken++;}
+}
+function openCastleOverview(){
+ if(compareState.open)compareView(false);
+ $('stationSelect').value='castle';styleStationSelector();castleHubMode('overview');
+ castleHub.selected=new Set(castleHubIds);castleHubSyncChoices();
+ castleHubRenderCards();castleHubRenderChart();castleHubRefresh();
+}
+function openCastleDetail(id){
+ if(!castleHubIds.has(id))return;
+ if(compareState.open)compareView(false);
+ $('stationSelect').value='castle';styleStationSelector();castleHubMode('detail');selectStationNode(id);
+}
+function castleHubSyncChoices(){
+ const root=$('castleHubChoices');root.replaceChildren();
+ for(const s of castleHubStations){
+  const label=compareEl('label','castle-hub-choice');label.style.setProperty('--station-color',s.color);
+  const input=compareEl('input');input.type='checkbox';input.checked=castleHub.selected.has(s.id);
+  input.addEventListener('change',()=>{if(input.checked)castleHub.selected.add(s.id);else castleHub.selected.delete(s.id);castleHubRenderChart();});
+  const swatch=compareEl('i','castle-swatch');swatch.style.background=s.color;
+  label.append(input,swatch,compareEl('span','',s.label));root.append(label);
+ }
+}
+async function castleHubRequest(path,timeout=20000){
+ const res=await fetch(path,{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(timeout)});
+ if(!res.ok)throw Error('HTTP '+res.status);const d=await res.json();if(!d.ok)throw Error('Invalid response');return d;
+}
+function castleHubLatest(rows,type,convert){
+ return (rows||[]).filter(r=>r.telemetry_type===type&&Number.isFinite(Date.parse(r.observed_at))&&Date.parse(r.observed_at)<=Date.now()&&convert(r)!==null&&Number.isFinite(convert(r))).sort((a,b)=>Date.parse(b.observed_at)-Date.parse(a.observed_at))[0]||null;
+}
+function castleHubReading(label,row,convert,unit,dec=2,fallback='No measurement available',freshHours=3){
+ const cell=compareEl('div','castle-hub-reading');const v=row?convert(row):null;
+ cell.append(compareEl('span','castle-metric-label',label),compareEl('strong','',v===null?'—':v.toFixed(dec)+' '+unit),compareEl('small','',row?'Observed '+date(row.observed_at):fallback));
+ if(row&&Date.now()-Date.parse(row.observed_at)>freshHours*3600000)cell.append(compareEl('span','castle-warning','Last reported · source may be delayed'));
+ return cell;
+}
+function castleHubRenderCards(){
+ const root=$('castleHubCards');root.replaceChildren();
+ for(const s of castleHubStations){
+  const result=castleHub.current.get(s.id),data=result?.data;
+  const rows=[...(data?.latest||[]),...(data?.recent||[])].filter(r=>Number(r.node_num)===s.id);
+  const card=compareEl('article','castle-station-card');card.style.setProperty('--station-color',s.color);
+  card.append(compareEl('p','castle-kicker','CASTLE CREEK'),compareEl('h3','',s.label),compareEl('p','castle-source',s.source));
+  const grid=compareEl('div','castle-hub-readings');
+  const add=(label,type,convert,unit,dec=2,fallback,age=3)=>grid.append(castleHubReading(label,castleHubLatest(rows,type,convert),convert,unit,dec,fallback,age));
+  if(s.id===647393146){
+   add('Discharge estimate','mx2001',flow,'cfs',2,'No valid discharge estimate');
+   add('Stage · MX2001','mx2001',stage,'ft');
+   add('Water temperature · MX2001','mx2001',temp,'°F',1);
+   const p=result?.ph?.latest,px=p&&Number.isFinite(p.ph)&&p.ph>=0&&p.ph<=14&&Number.isFinite(Date.parse(p.received_at))?{node_num:s.id,telemetry_type:'mx2501',observed_at:p.received_at,metrics:{ph:p.ph}}:null;
+   const pRows=px?[...rows,px]:rows;
+   grid.append(castleHubReading('Water pH · MX2501',castleHubLatest(pRows,'mx2501',ph),ph,'pH'));
+   add('Water temperature · MX2501','mx2501',phTemperature,'°F',1);
+   add('Electrode potential · MX2501','mx2501',phElectrode,'mV',1);
+   add('Radio battery','device',battery,'%',0,undefined,24);
+   add('Battery voltage','device',batteryVoltage,'V',3,undefined,24);
+  }else{
+   add('Published hourly discharge','state_gauge_flow',flow,'cfs');
+   add('Gauge height','state_gauge_stage',stage,'ft');
+   add('Published daily mean','state_gauge_daily',metrics.daily.convert,'cfs',2,undefined,48);
+  }
+  card.append(grid);
+  if(!result||result.loading)card.append(compareEl('p','castle-hub-status','Fetching latest observations…'));
+  else if(result.error)card.append(compareEl('p','castle-warning','Latest request failed; retained values are last reported, not new.'));
+  else if(data?.gauge_errors?.length)card.append(compareEl('p','castle-warning','Source reports one or more unavailable series.'));
+  const button=compareEl('button','castle-detail-link','Open station details');button.type='button';button.onclick=()=>openCastleDetail(s.id);card.append(button);root.append(card);
+ }
+}
+function castleHubRenderChart(){
+ const root=$('castleHubChart'),legend=$('castleHubLegend'),m=castleHub.metric,metric=compareMetrics[m];root.replaceChildren();legend.replaceChildren();
+ const start=castleHub.start,end=castleHub.end;
+ const selected=castleHubStations.filter(s=>castleHub.selected.has(s.id));
+ const series=selected.flatMap(s=>compareSeries({...s,data:castleHub.history.get(s.id)?.data},m,start,end));
+ for(const s of selected){const item=compareEl('span','castle-legend-item'),sw=compareEl('i','castle-swatch');sw.style.background=s.color;const count=series.filter(x=>x.id===s.id).reduce((n,x)=>n+x.points.length,0);item.append(sw,compareEl('span','',s.label+' · '+(count?count+' obs.':'no '+(m==='flow'?'discharge':'stage')+' data')));legend.append(item);}
+ const all=series.flatMap(s=>s.points);if(!all.length||!(end>start)){root.append(compareEl('p','castle-empty',!selected.length?'Select a station to display its series.':'No qualifying observations in the selected period yet.'));return;}
+ let low=Math.min(...all.map(p=>p.y)),high=Math.max(...all.map(p=>p.y));if(m==='flow')low=0;else{low=Math.min(0,low);high=Math.max(0,high);}
+ const pad=(high-low)*.08||Math.max(.1,Math.abs(high)*.03);if(m!=='flow')low-=pad;high+=pad;
+ const W=920,H=310,L=65,R=24,T=22,B=52,X=t=>L+(t-start)/(end-start)*(W-L-R),Y=v=>T+(high-v)/(high-low)*(H-T-B);
+ const svg=compareSvg('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':metric.label+' comparison with observation gaps'});
+ for(let i=0;i<=5;i++){const v=low+(high-low)*i/5,y=Y(v);svg.append(compareSvg('line',{x1:L,x2:W-R,y1:y,y2:y,stroke:'#e1e7eb'}),compareSvg('text',{x:L-8,y:y+4,'text-anchor':'end',fill:'#526370','font-size':12},v.toFixed(2)));}
+ for(let i=0;i<=4;i++){const t=start+(end-start)*i/4;svg.append(compareSvg('text',{x:X(t),y:H-19,'text-anchor':i===0?'start':i===4?'end':'middle',fill:'#526370','font-size':11},shortDate(t)));}
+ svg.append(compareSvg('text',{x:8,y:14,fill:'#526370','font-size':12},metric.unit));
+ if(m==='stageChange')svg.append(compareSvg('line',{x1:L,x2:W-R,y1:Y(0),y2:Y(0),stroke:'#82929d','stroke-dasharray':'4 4'}));
+ for(const s of series)for(const seg of compareSegments(s.points,metric.gap)){
+  if(seg.length>1)svg.append(compareSvg('polyline',{points:seg.map(p=>X(p.x)+','+Y(p.y)).join(' '),fill:'none',stroke:s.color,'stroke-width':2.6,'stroke-dasharray':s.dash,'stroke-linejoin':'round'}));
+  for(const p of seg){const label=s.name+' · '+date(p.x)+' · '+p.y.toFixed(2)+' '+metric.unit;const dot=compareSvg('circle',{cx:X(p.x),cy:Y(p.y),r:seg.length>250?1.6:3,fill:s.color,tabindex:0,'aria-label':label});dot.append(compareSvg('title',{},label));const show=()=>$('castleHubReadout').textContent=label;dot.addEventListener('pointerenter',show);dot.addEventListener('focus',show);svg.append(dot);}
+ }
+ root.append(svg);
+}
+async function castleHubRefreshCurrent(){
+ const token=++castleHub.currentToken;
+ for(const s of castleHubStations)castleHub.current.set(s.id,{...castleHub.current.get(s.id),loading:true,error:false});
+ castleHubRenderCards();$('castleHubCurrentStatus').textContent='Refreshing latest observations from each source…';
+ await Promise.all(castleHubStations.map(async s=>{
+  const local=s.id===647393146,base='/api/watershed-readings?node='+s.id;
+  const prior=castleHub.current.get(s.id)||{};
+  const main=castleHubRequest(base+(local?'&hours=12':'&gauge=latest')).then(data=>({data})).catch(()=>({error:true}));
+  const phReq=local?castleHubRequest('/api/pack-creek-ph?node='+s.id+'&hours=24',12000).catch(()=>null):Promise.resolve(null);
+  // Render the current gauge data independently of slow history or pH.
+  const result=await main;if(token!==castleHub.currentToken||castleHub.mode!=='overview')return;
+  castleHub.current.set(s.id,{...prior,...result,loading:false});castleHubRenderCards();
+  if(local){const phData=await phReq;if(token!==castleHub.currentToken||castleHub.mode!=='overview')return;const current=castleHub.current.get(s.id);castleHub.current.set(s.id,{...current,ph:phData||prior.ph});castleHubRenderCards();}
+ }));
+ if(token===castleHub.currentToken&&castleHub.mode==='overview')$('castleHubCurrentStatus').textContent='Latest available source observations · refreshed '+date(Date.now())+'. Observation times are shown for each value.';
+}
+async function castleHubLoadHistory(){
+ const token=++castleHub.historyToken,hours=castleHub.hours,end=Math.floor(Date.now()/300000)*300000,start=end-hours*3600000;
+ castleHub.start=start;castleHub.end=end;castleHub.history=new Map();castleHubRenderChart();$('castleHubHistoryStatus').textContent='Loading selected time window…';
+ await Promise.all(castleHubStations.map(async s=>{
+  const path='/api/watershed-readings?node='+s.id+'&hours='+hours+(s.id===647393146?'':'&gauge=history');
+  const result=await castleHubRequest(path,35000).then(data=>({data})).catch(()=>({error:true}));
+  if(token!==castleHub.historyToken||castleHub.mode!=='overview')return;
+  castleHub.history.set(s.id,result);castleHubRenderChart();
+  // If a historical response contains a newer current sample, use it.
+  if(result.data){const prior=castleHub.current.get(s.id)||{};const latest=[...(prior.data?.latest||[]),...(result.data.latest||[]),...(result.data.readings||[])];castleHub.current.set(s.id,{...prior,data:{...prior.data,...result.data,latest}});castleHubRenderCards();}
+ }));
+ if(token!==castleHub.historyToken||castleHub.mode!=='overview')return;
+ const issues=[...castleHub.history.values()].filter(r=>r.error||r.data?.gauge_errors?.length).length;
+ $('castleHubHistoryStatus').textContent=(issues?'Partial results · '+issues+' source(s) reported a problem. ':'')+date(start)+' to '+date(end)+' · Mountain Time';
+}
+function castleHubRefresh(){castleHubRefreshCurrent();castleHubLoadHistory();}
+$('castleHubBack').addEventListener('click',openCastleOverview);
+$('castleHubRefresh').addEventListener('click',castleHubRefresh);
+$('castleHubMetric').addEventListener('change',e=>{castleHub.metric=e.target.value;$('castleHubChartTitle').textContent=compareMetrics[castleHub.metric].label+' comparison';$('castleHubMethod').textContent=compareMetrics[castleHub.metric].method;castleHubRenderChart();});
+document.querySelectorAll('[data-castle-hub-hours]').forEach(b=>b.addEventListener('click',()=>{castleHub.hours=Number(b.dataset.castleHubHours);document.querySelectorAll('[data-castle-hub-hours]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));castleHubLoadHistory();}));
 
 load();
 })();
