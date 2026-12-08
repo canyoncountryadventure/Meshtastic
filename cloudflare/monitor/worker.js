@@ -346,7 +346,7 @@ function draw(){let alarm=0,offline=0,normal=0,shown=0;const wrap=$('#stations')
  const card=el('article','card client-station-card'),top=el('div','cardtop');
  const light=el('span','station-light '+(active||down?'red':!live||invalid||links.some(m=>m.battery_percent!=null&&m.battery_percent<=20)?'yellow':'green'));light.title=status;light.setAttribute('aria-label',status);const name=el('div','station-name');name.append(light,el('h3','',station.name));top.append(name,el('span','pill'+(active?' bad':down||invalid?' warn':''),status));card.append(top);
  const radio=links.map(m=>Number(m.node_num));const label=(station.name||'').toLowerCase();
- const target=radio.includes(1252758033)||label.includes('mill creek')?'RAK4631 · RAK Water V12':radio.includes(1683604927)||label.includes('small seed')?'Seeed XIAO nRF52840 · HOBO Safe V9':radio.includes(1439303287)||label.includes('dyp01')?'RAK4631 · RAK Water V12':radio.includes(647393146)||label.includes('castle creek at castleton')?'Seeed XIAO nRF52840 · HOBO Safe V9':radio.includes(1949224949)||label.includes('pack creek')?'RAK4631 · RAK Water V12':null;
+ const target=radio.includes(1252758033)||label.includes('mill creek')?'RAK4631 · RAK Water V12':radio.includes(1683604927)||label.includes('small seed')?'Seeed XIAO nRF52840 · HOBO Safe V9':radio.includes(1439303287)||radio.includes(1668198402)||label.includes('dyp01')||label.includes('south cottonwood')?'RAK4631 · RAK Water V12':radio.includes(647393146)||label.includes('castle creek at castleton')?'Seeed XIAO nRF52840 · HOBO Safe V9':radio.includes(1949224949)||label.includes('pack creek')?'RAK4631 · RAK Water V12':null;
  if(target)card.append(el('small','client-card-source','Radio / firmware target: '+target+' · installed version unverified'));
  const values=readValues({measurements_json:station.latest_measurements}),items=[];
  if(profile){for(const c of profile.channels){if(links.length&&['distance_ft','stage_ft'].includes(c.key))continue;if(['ph','mx2501_temperature_f'].includes(c.key)&&/MX\\s*2501/i.test(profile.model||''))continue;if(values[c.key]!=null)items.push([c.label,formatChannel(c,values[c.key])])}if(station.latest_level!=null)items.push(['Level',waterFixed(station.latest_level)]);if(station.latest_battery!=null)items.push(['Battery',station.latest_battery]);if(profile.alarm_enabled)items.push(['Alarm',active?'Active':station.commissioned?'Clear':'Not reported']);}
@@ -419,13 +419,13 @@ $('#mesh-remote-dm').onsubmit=e=>{e.preventDefault();const f=e.currentTarget;sav
 $('#mesh-remote-ota').onsubmit=e=>{e.preventDefault();const f=e.currentTarget;const enabled=f.elements.enabled.checked;if(enabled&&!confirm('Authorize unattended installation only after the CCA loader and recovery procedure have been tested?'))return;saveMeshRemote({action:'set_firmware',ota_enabled:enabled,ota_version:f.elements.version.value,ota_url:f.elements.url.value,ota_sha256:f.elements.sha.value})};
 
 const dmWatched=[
- [1949224949,'Pack Creek','ultrasonic + MX2001 + MX2501'],[1695962694,'South Cottonwood (lost)','water'],
+ [1949224949,'Pack Creek','ultrasonic + MX2001 + MX2501'],[1695962694,'South Cottonwood (historical · retired)','water'],
  [1252758033,'Mill Creek · RAK4631','MX2001 + MX2501'],[1683604927,'Small Seed · Seeed','MX2001 + MX2501'],[1439303287,'DYP01 · RAK4631','ultrasonic'],[2004386937,'Matheson Groundwater','MX2001'],
  [2425602407,'Cottonwood Relay','temperature'],[3044869407,'Hidden Valley','temperature'],
  [1577197109,'Fishlake Hightop','temperature'],[647393146,'Castle Creek at Castleton · Seeed','MX temperature / MX2001 / MX2501'],
  [2650172798,'Thousand Lake Mountain','temperature'],[4241345683,"Mom's Radio",'temperature']
 ];
-const scheduledStations=dmWatched;
+const scheduledStations=dmWatched.filter(x=>x[0]!==1695962694);
 let dmData=null;
 function dmTime(s){if(!s)return 'Never';const d=new Date(s.replace(' ','T')+'Z');return isNaN(d)?String(s):d.toLocaleString('en-US',{timeZone:'America/Denver',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}
 function dmTile(a,b){const x=el('div');x.append(el('small','',a),el('strong','',String(b)));return x}
@@ -474,7 +474,7 @@ function renderDm(){
    }catch(e){$('#dm-message').textContent='Not saved: '+e.message}
    finally{btn.disabled=false}
   };
-  actions.append(btn);
+  if(id===1695962694){select.disabled=sel.disabled=btn.disabled=true;}actions.append(btn);
   const tr=el('tr');tr.append(node,reported,requested,status,interval,actions);tbody.append(tr);
  }
  renderV14Scheduled(d);
@@ -1311,8 +1311,12 @@ async function ingest(request, env, stationId) {
   return json({ ok: true, duplicate: false });
 }
 
+function isAdminEmail(env, address) {
+  return typeof address === 'string' && [env.ADMIN_EMAIL, env.ADMIN_EMAILS].flatMap(v => String(v || '').split(',')).map(v => v.trim()).some(v => v && !v.startsWith('REPLACE_') && v.toLowerCase() === address.toLowerCase());
+}
+
 async function permission(env, address) {
-  if (address === env.ADMIN_EMAIL?.toLowerCase() && !env.ADMIN_EMAIL?.startsWith('REPLACE_')) return { role: 'admin', email: address };
+  if (isAdminEmail(env, address)) return { role: 'admin', email: address };
   const rows = await env.DB.prepare('SELECT client_id FROM users WHERE email=?').bind(address).all();
   return rows.results.length ? { role: 'client', email: address, clients: rows.results.map(r => r.client_id) } : null;
 }
@@ -1821,7 +1825,7 @@ if (path === '/api/me' && method === 'GET') return json(actor);
   }
   if (path === '/api/users' && method === 'DELETE') {
     const v = await body(request), address = clean(v.email, 254).toLowerCase();
-    if (!email(address) || address === env.ADMIN_EMAIL?.toLowerCase()) return fail('Invalid client email');
+    if (!email(address) || isAdminEmail(env, address)) return fail('Invalid client email');
     await env.DB.prepare('DELETE FROM users WHERE email=? AND client_id=?').bind(address, v.client_id).run();
     return json({ ok: true });
   }
