@@ -477,6 +477,7 @@ function renderDm(){
   if(id===1695962694){select.disabled=sel.disabled=btn.disabled=true;}actions.append(btn);
   const tr=el('tr');tr.append(node,reported,requested,status,interval,actions);tbody.append(tr);
  }
+ const auto=el('tr');auto.append(el('td','','South Cottonwood · !636eb002'),el('td','','Automatic DYP telemetry'),el('td','','No rescue-watch override'),el('td','','Automatic'),el('td','','60 min'),el('td','','Not a supported R14 DM target'));tbody.append(auto);
  renderV14Scheduled(d);
  const hist=$('#dm-history');hist.replaceChildren();
  if(!(d.actions||[]).length)hist.textContent='No remote changes recorded.';
@@ -1617,6 +1618,7 @@ if(path==='/api/mesh/scheduled'&&method==='POST'){
  }
  if(!v14ValidSlots(slots))return fail('Four slots required; invalid station, mode, interval or duplicate sensor',400);
  slots=v14Slots(slots);
+ if(slots.some(x=>Number(x.node)===1695962694))return fail('Retired South Cottonwood radio cannot be scheduled',400);
  if(v.action==='save_slots'&&JSON.stringify(slots)===JSON.stringify(c.slots))return json({ok:true,unchanged:true});
  const r=await env.DB.prepare("UPDATE mesh_gateway_v14_controls SET slots_json=?,schedule_revision=schedule_revision+1,force_revision=?,updated_at=CURRENT_TIMESTAMP WHERE gateway_id='heltec-moab' AND schedule_revision=? RETURNING schedule_revision")
    .bind(JSON.stringify(slots),v.action==='force_cloud'?c.revision+1:0,c.revision).first();
@@ -1640,6 +1642,7 @@ if(path==='/api/mesh/dm'&&method==='GET'){
 if(path==='/api/mesh/dm'&&method==='POST'){
  if(actor.role!=='admin')return fail('Forbidden',403);
  const v=await body(request),node=Number(v.node_num),minutes=Number(v.interval_minutes);
+ if(node===1695962694&&v.enabled===true)return fail('Retired South Cottonwood radio cannot be polled',400);
  if(!Number.isInteger(node)||!DM_WATCH_NODES.has(node)||typeof v.enabled!=='boolean'||![15,30,45,60,360,720,1440].includes(minutes))return fail('Only known Heltec V9 rescue-watch nodes and supported intervals are allowed',400);
  const [old,g,amount]=await Promise.all([
   env.DB.prepare("SELECT enabled,interval_minutes FROM mesh_gateway_dm_overrides WHERE node_num=?").bind(node).first(),
