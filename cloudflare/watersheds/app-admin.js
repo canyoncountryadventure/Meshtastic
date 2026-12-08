@@ -1,6 +1,6 @@
 import {ApiError,json,all,first,run,decodeRule,now,parse} from './app-common.js';
 import {owner,ownerCookie,clearOwnerCookie,secureEqual,normalizeEmails,rateLimit} from './app-auth.js';
-import {STATIONS,PARAMETERS,validateRule,storedRule,displayRule} from './rules.js';
+import {STATIONS,PARAMETERS,validateRule,storedRule,displayRule,alertDashboardUrl} from './rules.js';
 import {dispatch,latestRuleValue} from './app-alerts.js';
 import {KNOWN_STATIONS} from '../../lib/ingest-packet.js';
 const BATTERY_WINDOWS=[24,168,720,2160];
@@ -64,7 +64,7 @@ export async function admin(request,env,body={}){
    const latest=await latestRuleValue(db,rule);value=latest.value;readingId=latest.reading.id;
    if(rule.parameter==='temperature_c')value=value*9/5+32;
    unit=rule.parameter==='discharge_cfs'?' cfs':rule.parameter==='water_level_ft'?' ft':rule.parameter==='temperature_c'?' °F':rule.parameter==='battery_percent'?'%':' hours';
-   subject='Watershed update: '+rule.station_name;content=`${rule.station_name} update\n\nLatest ${PARAMETERS[rule.parameter]}: ${value}${unit}\nObserved: ${latest.reading.observed_at}\nDashboard: ${env.APP_ORIGIN}/\n`;
+   subject='Watershed update: '+rule.station_name;content=`${rule.station_name} update\n\nLatest ${PARAMETERS[rule.parameter]}: ${value}${unit}\nObserved: ${latest.reading.observed_at}\nDashboard: ${alertDashboardUrl(rule)}\n`;
   }
   await db.batch(rule.recipients.map(email=>db.prepare('INSERT INTO alert_deliveries(rule_id,reading_id,recipient,subject,body) VALUES(?,?,?,?,?) ON CONFLICT(rule_id,reading_id,recipient) DO NOTHING').bind(rule.id,readingId,email,subject,content)));
   return json({ok:true,...(value!==undefined?{value,unit}:{}),...await dispatch(env,20)});
