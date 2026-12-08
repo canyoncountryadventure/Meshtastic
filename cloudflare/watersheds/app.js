@@ -5,7 +5,7 @@ import {json,ApiError,all,first,run,sameOrigin,now} from './app-common.js';
 import {owner,hash,OWNER_COOKIE} from './app-auth.js';
 import {admin} from './app-admin.js';
 import {publicSubscriptions} from './app-public.js';
-import {readData,waterQuality,phHistory,ratingCatalog,privateStation,publicAirStation,privateStationLabels} from './app-data.js';
+import {stateGaugeOnDemand,readData,waterQuality,phHistory,ratingCatalog,privateStation,publicAirStation,privateStationLabels} from './app-data.js';
 import {processAlerts} from './app-alerts.js';
 import {saveBackup,replayBackups} from './app-backup.js';
 import {adapt} from './app-adapter.js';
@@ -74,10 +74,16 @@ export async function appFetch(request,env,ctx={waitUntil(){}}){
    const includePrivate=await owner(request,env);
    if(path==='/api/watershed-readings'||path==='/api/readings'){
     const n=url.searchParams.get('node'),node=n===null?null:Number(n);
-    if(node!==null&&(!Number.isSafeInteger(node)||node<1||(node>4294967295&&node!==4294967296)))throw new ApiError('Invalid station');
+    if(node!==null&&(!Number.isSafeInteger(node)||node<1||(node>4294967295&&![4294967296,4294967297].includes(node))))throw new ApiError('Invalid station');
     if(node!==null&&privateStation(node)&&!publicAirStation(node)&&!includePrivate)throw new ApiError('Private station login required',403);
     const value=Number(url.searchParams.get('hours')||168),hours=[6,12,24,72,168,336,720,1440,2160,8760,1000000].includes(value)?value:path==='/api/readings'?Math.max(1,Math.min(8760,Math.trunc(value)||24)):168;
-    const data=await readData(env.DB,hours,includePrivate,node,env.DYP_TELEMETRY);
+    let analyticsRange=null;
+    if(url.searchParams.has('analytics_start')||url.searchParams.has('analytics_end')){
+     const a=url.searchParams.get('analytics_start'),b=url.searchParams.get('analytics_end'),start=Date.parse(a),end=Date.parse(b);
+     if(node===null||!Number.isFinite(start)||!Number.isFinite(end)||end<start||end-start>733*86400000||end>Date.now()+60000)throw new ApiError('Choose a valid station-specific analytics date range up to two years',400);
+     analyticsRange={start:new Date(start).toISOString(),end:new Date(end).toISOString()};
+    }
+    const data=[4294967296,4294967297].includes(node)?await stateGaugeOnDemand(url.searchParams.has('gauge')?url:new URL(url.href+'&gauge=latest')):await readData(env.DB,hours,includePrivate,node,env.DYP_TELEMETRY,analyticsRange);
     if(path==='/api/readings'){
      const catalog=await ratingCatalog(env.DB,node,includePrivate),limit=Math.max(1,Math.min(10000,Number(url.searchParams.get('limit')||5000)));
      return json({ok:true,hours,node,bucket_minutes:Number(url.searchParams.get('bucket_minutes')||1),readings:data.readings.slice(0,limit),rating_curves:catalog.curves,rating_curve_points:catalog.points});
@@ -114,7 +120,7 @@ export default {
  async scheduled(_controller,env){
   if(env.INGEST_ENABLED!=='true')return;
   try{
-   const backup=await replayBackups(env),alerts=env.ALERTS_ENABLED==='true'?await processAlerts(env):{disabled:true};
+   const backup=await replayBackups(env),alerts=env.ALERTS_ENABLED==='true'?await processAlerts(env,true):{disabled:true};
    await run(env.DB,"INSERT INTO app_state(key,value) VALUES('scheduler_health',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",JSON.stringify({ok:true,at:now(),backup,alerts}));
   }catch(error){
    await run(env.DB,"INSERT INTO app_state(key,value) VALUES('scheduler_health',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",JSON.stringify({ok:false,at:now(),kind:error.name})).catch(()=>{});
