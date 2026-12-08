@@ -1,6 +1,6 @@
 (() => {
 'use strict';
-const DASHBOARD_BUILD = '20261207-castle-valley-hardware';
+const DASHBOARD_BUILD = '20261207-instrumentation-summary';
 const phStation=node=>[1949224949,1252758033,1683604927,647393146].includes(Number(node));
 // Pack Creek sensor firmware installation, field-reported by operator (MST).
 const PACK_FIRMWARE_EVENTS=[
@@ -448,7 +448,7 @@ function renderConditions(){
  if($('batteryCard'))$('batteryCard').hidden=publicMoab();
  if(publicMoab()&&!['temp','humidity','pm1','pm25','pm10'].includes(state.metric))state.metric='temp';
  const station=site(),distanceOnly=station.kind==='distance',relay=station.kind==='relay',air=station.kind==='air',radioOnly=station.radioOnly===true,temperatureOnly=(relay||air)&&!radioOnly,groundwater=station.kind==='groundwater',mxOnly=station.mxOnly===true,water=state.node===1949224949?latestPackUltrasonic():latest('water_distance',plottedStage),hs=latest('mx2001',stage),troll=latest('rugged_troll',stage),level=groundwater?(hs||troll):mxOnly?hs:([1949224949,1695962694].includes(state.node)?water:(water||hs)),rated=latestRatedStage(),therm=groundwater?state.latest.find(r=>['mx2001','rugged_troll'].includes(r.telemetry_type)&&temp(r)!==null):moab()?latestAir(temp):state.node===647393146?(latest('mx2001',temp)||latest('environment',temp)):latest(temperatureOnly?'environment':'mx2001',temp),device=state.latest.find(r=>r.telemetry_type==='device'&&(battery(r)!==null||batteryVoltage(r)!==null));
-  $('stationTitle').textContent=station.name;if($('stationSubtitle'))$('stationSubtitle').textContent=station.detail+' · Radio: '+station.hardware+(station.firmwareTarget?' · Firmware target: '+station.firmwareTarget+' (installed version unverified)':'');$('temperatureLabel').textContent=temperatureOnly?'Air temperature':state.node===647393146?'HOBO temperature':groundwater?'Groundwater temperature':state.node===1695962694?'HOBO MX2001 water temperature':'Water temperature';$('stageLabel').textContent=distanceOnly?'Sensor distance':groundwater?'Water depth above logger':mxOnly?'HOBO MX2001 stage':state.node===1695962694?'MB7388 ultrasonic stage':station.sensor+' stage';
+  $('stationTitle').textContent=station.name;$('temperatureLabel').textContent=temperatureOnly?'Air temperature':state.node===647393146?'HOBO temperature':groundwater?'Groundwater temperature':state.node===1695962694?'HOBO MX2001 water temperature':'Water temperature';$('stageLabel').textContent=distanceOnly?'Sensor distance':groundwater?'Water depth above logger':mxOnly?'HOBO MX2001 stage':state.node===1695962694?'MB7388 ultrasonic stage':station.sensor+' stage';
   if((state.node===1695962694||radioOnly||distanceOnly)&&state.metric==='temp')state.metric=radioOnly?'battery':'stage';
  const unavailableBadge=$('cc01StationUnavailable');if(unavailableBadge)unavailableBadge.hidden=state.node!==1695962694;
  $('readingCards').className='readings '+(temperatureOnly||radioOnly?'creek':station.flow?'':'creek')+(state.node===1695962694?' cottonwood':'');$('flowCard').hidden=!station.flow;$('stageCard').hidden=temperatureOnly||radioOnly;$('hoboStageCard').hidden=temperatureOnly||radioOnly||distanceOnly||groundwater||mxOnly||state.node===1695962694;$('temperatureCard').hidden=state.node===1695962694||radioOnly||distanceOnly;$('waterElevationCard').hidden=!groundwater;
@@ -482,7 +482,6 @@ function renderConditions(){
  if(gauge){
   const s=latest('state_gauge_stage',stage),f=latest('state_gauge_flow',flow),d=latest('state_gauge_daily',metrics.daily.convert);
   for(const id of ['batteryCard','temperatureCard','hoboStageCard','waterElevationCard','phCard'])if($(id))$(id).hidden=true;
-  $('stationSubtitle').textContent=station.detail+' · Independent state-operated gauge; no mesh radio';
   $('stageLabel').textContent='State gauge height';$('stage').textContent=displayStage(s?stage(s):null);
   $('stageSource').textContent='Published gauge height · Utah Division of Water Rights';
   $('stageTime').textContent=s?'Observed '+date(s.observed_at):'No state gauge height available';
@@ -506,7 +505,9 @@ function renderConditions(){
   $('instrumentation').innerHTML='<h3>Replacement station</h3><dl><dt>Radio</dt><dd>RAK4631 !636eb002 (formerly DYP 2), DYP-A08 ultrasonic.</dd><dt>Datum and rating</dt><dd>New calibration required. Raw distance is not stage. No discharge until a new rating is established.</dd><dt>Original record</dt><dd>Original and replacement measurements are combined here. The old datum and rating apply only to the original record. Historical data are labeled by instrument and source node; no line joins the two installations.</dd></dl>';
  }
  if(state.node===1695962694){$('observationStatus').textContent='Historical archive · flood-damaged radio retired';$('instrumentation').insertAdjacentHTML('beforeend','<p>Original instrument and rating only. For the replacement, choose South Cottonwood.</p>');}
+ const summary=document.createElement('p');summary.className='station-location';summary.textContent=instrumentationSummary(station);$('instrumentation').querySelector('h3').insertAdjacentElement('afterend',summary);
 }
+function instrumentationSummary(station){return station.kind==='gauge'?station.detail+' · Independent state-operated gauge; no mesh radio':station.detail+' · Radio: '+station.hardware+(station.firmwareTarget?' · Firmware target: '+station.firmwareTarget+' (installed version unverified)':'');}
 function selectStation(){
  if(site().replacement&&!['flow','stage','distance','battery','temp'].includes(state.metric))state.metric='distance';
  if(!site().replacement&&state.metric==='distance')state.metric=site().flow?'flow':site().radioOnly?'battery':['relay','air'].includes(site().kind)?'temp':'stage';
