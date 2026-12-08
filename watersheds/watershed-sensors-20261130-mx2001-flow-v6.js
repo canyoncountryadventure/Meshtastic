@@ -1095,7 +1095,7 @@ $('castleHubMetric').addEventListener('change',e=>{castleHub.metric=e.target.val
 document.querySelectorAll('[data-castle-hub-hours]').forEach(b=>b.addEventListener('click',()=>{castleHub.hours=Number(b.dataset.castleHubHours);document.querySelectorAll('[data-castle-hub-hours]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));castleHubLoadHistory();}));
 
 /* Watershed Analytics — no writes, requests use existing authorization-filtered endpoints. */
-const waMetrics={...compareMetrics,battery:{label:'Radio battery',unit:'%',dec:0,gap:4,method:'Device battery percentage only; reported percentage is not measured capacity.'},distance:{label:'Raw sensor distance',unit:'ft',dec:2,gap:3,method:'Valid uncalibrated or calibrated sensor-to-target distance; not interchangeable with water stage.'},groundTemp:{label:'Groundwater temperature',unit:'°F',dec:1,gap:4,method:'Groundwater logger temperatures; keep TROLL and MX2001 installations separate.'}};
+const waMetrics={...compareMetrics,hoboStage:{label:'HOBO MX2001 stage',unit:'ft',dec:2,gap:3,method:'Pressure-based MX2001 stage; local datum.'},ultrasonicStage:{label:'Ultrasonic calibrated stage',unit:'ft',dec:2,gap:3,method:'Valid calibrated ultrasonic stage only, not raw distance; local datum.'},gaugeHeight:{label:'Published gauge height',unit:'ft',dec:2,gap:3,method:'State-published height; local gauge datum.'},environmentTemp:{label:'Environmental temperature',unit:'°F',dec:1,gap:4,method:'Environmental telemetry only; exposure or medium may be unverified.'},battery:{label:'Radio battery',unit:'%',dec:0,gap:4,method:'Device battery percentage only; reported percentage is not measured capacity.'},distance:{label:'Raw sensor distance',unit:'ft',dec:2,gap:3,method:'Valid uncalibrated or calibrated sensor-to-target distance; not interchangeable with water stage.'},groundTemp:{label:'Groundwater temperature',unit:'°F',dec:1,gap:4,method:'Groundwater logger temperatures; keep TROLL and MX2001 installations separate.'}};
 const waState={open:false,token:0,replayTimer:null,cache:new Map(),replay:null};
 const waEl=compareEl,waSvg=compareSvg;
 const waFmt=(v,d=2)=>Number.isFinite(v)?Number(v).toFixed(d):'—';
@@ -1106,18 +1106,29 @@ function waStations(){
  const a=[...Array.from($('stationSelect').options).filter(o=>o.value!=='castle').map(o=>({id:Number(o.value),name:o.textContent.trim()})),...castleHubStations.map(s=>({id:s.id,name:s.name}))];
  return [...new Map(a.filter(s=>SITES[s.id]).map(s=>[s.id,s])).values()];
 }
-function waEligible(id,m){const s=SITES[id];if(!s)return false;if(m==='battery')return s.kind!=='gauge';if(m==='distance')return s.kind==='distance'||s.kind==='creek'&&!s.mxOnly;if(m==='groundTemp')return s.kind==='groundwater';return compareEligible(id,m);}
+function waEligible(id,m){const s=SITES[id];if(!s)return false;if(m==='hoboStage')return s.kind==='creek';if(m==='ultrasonicStage')return (s.kind==='creek'&&!s.mxOnly)||s.kind==='distance';if(m==='gaugeHeight')return s.kind==='gauge';if(m==='environmentTemp')return s.kind!=='gauge'&&!s.radioOnly;if(m==='battery')return s.kind!=='gauge';if(m==='distance')return s.kind==='distance'||s.kind==='creek'&&!s.mxOnly;if(m==='groundTemp')return s.kind==='groundwater';return compareEligible(id,m);}
 function waOptions(el,items,preferred){const before=preferred??el.value;el.replaceChildren();for(const [v,t] of items){const o=waEl('option','',t);o.value=String(v);el.append(o);}if(items.some(([v])=>String(v)===String(before)))el.value=String(before);}
 function waRefreshOptions(reset=false){
  const list=waStations(),current=Number($('waStation').value);
  waOptions($('waStation'),list.map(s=>[s.id,s.name]),reset&&list.some(s=>s.id===state.node)?state.node:current);
  if(!$('waStation').value&&list.length)$('waStation').value=String(list[0].id);
- waOptions($('waYStation'),list.map(s=>[s.id,s.name]),$('waYStation').value||$('waStation').value);
- for(const [station,metric] of [['waStation','waMetric'],['waYStation','waYMetric']])waOptions($(metric),Object.entries(waMetrics).filter(([m])=>waEligible(Number($(station).value),m)).map(([m,o])=>[m,o.label+' · '+o.unit]),$(metric).value||'flow');
+ waOptions($('waMetric'),Object.entries(waMetrics).filter(([m])=>waEligible(Number($('waStation').value),m)).map(([m,o])=>[m,o.label+' · '+o.unit]),$('waMetric').value||'flow');
+ waRefreshLabOptions(list);
  $('waMethod').textContent=waMetrics[$('waMetric').value]?.method||'Select a compatible station and parameter.';
  const root=$('waReplayStations'),prev=new Set(Array.from(root.querySelectorAll('input:checked')).map(x=>Number(x.value)));root.replaceChildren();
  const eligible=list.filter(s=>waEligible(s.id,$('waMetric').value));
  for(const s of eligible){const l=waEl('label','compare-station-choice'),i=waEl('input');i.type='checkbox';i.value=String(s.id);i.checked=prev.size?prev.has(s.id):eligible.slice(0,3).some(x=>x.id===s.id);i.addEventListener('change',()=>{if(root.querySelectorAll('input:checked').length>6)i.checked=false;});l.append(i,waEl('span','',s.name));root.append(l);}
+}
+function waRefreshLabOptions(list=waStations()){
+ const initial=$('waStation').value||String(state.node);
+ for(const axis of ['X','Y']){
+  const station=$('wa'+axis+'Station'),metric=$('wa'+axis+'Metric');
+  waOptions(station,list.map(s=>[s.id,s.name]),station.value||initial);
+  const choices=Object.entries(waMetrics).filter(([m])=>waEligible(Number(station.value),m));
+  const preferred=metric.value||(axis==='Y'&&choices.some(([m])=>m==='ph')?'ph':'flow');
+  waOptions(metric,choices.map(([m,o])=>[m,o.label+' · '+o.unit]),preferred);
+  $('wa'+axis+'Note').textContent=waMetrics[metric.value]?.method||'No compatible variable available.';
+ }
 }
 function waStopReplay(){if(waState.replayTimer!==null){clearInterval(waState.replayTimer);waState.replayTimer=null;}}
 function waClear(){waState.token++;waStopReplay();waState.cache.clear();waState.replay=null;document.querySelectorAll('.wa-result').forEach(x=>x.replaceChildren());document.querySelectorAll('[data-wa-run]').forEach(x=>x.disabled=false);}
@@ -1135,12 +1146,16 @@ async function waFetch(id,h){
 }
 function waSeries(id,m,data,h){
  const {start,end}=waBounds(h),name=waStations().find(s=>s.id===id)?.name||SITES[id].name,base={id,name,color:'#24599a',data};
- if(!['battery','distance','groundTemp'].includes(m))return compareSeries(base,m,start,end).map(s=>({...s,label:s.name+' · '+s.source+(s.rating&&s.rating!=='published'?' · rating '+s.rating:'')}));
+ if(!['battery','distance','groundTemp','hoboStage','ultrasonicStage','gaugeHeight','environmentTemp'].includes(m))return compareSeries(base,m,start,end).map(s=>({...s,label:s.name+' · '+s.source+(s.rating&&s.rating!=='published'?' · rating '+s.rating:'')}));
  const groups=new Map();for(const r of data.readings||[]){if(Number(r.node_num)!==id)continue;const x=Date.parse(r.observed_at);if(!Number.isFinite(x)||x<start||x>end)continue;let v=null,source='';
  if(m==='battery'){v=battery(r);source='Device battery';}
+ if(m==='hoboStage'&&r.telemetry_type==='mx2001'){v=stage(r);source=r.station_epoch==='historical'?'Original HOBO MX2001 stage':'HOBO MX2001 stage';}
+ if(m==='ultrasonicStage'&&r.telemetry_type==='water_distance'&&(r.metrics?.stage_calibrated===true||r.metrics?.stage_calibrated===1)&&(r.metrics?.distance_valid===true||r.metrics?.distance_valid===1)){v=stage(r);source=r.station_epoch==='historical'?'Original calibrated ultrasonic stage':'Calibrated ultrasonic stage';}
+ if(m==='gaugeHeight'&&r.telemetry_type==='state_gauge_stage'){v=stage(r);source='Published gauge height';}
+ if(m==='environmentTemp'&&r.telemetry_type==='environment'){v=temp(r);source=r.metrics?.logger_model?'Environmental · '+r.metrics.logger_model:'Environmental temperature · medium unverified';}
  if(m==='distance'){v=rawDistance(r);source=r.station_epoch==='historical'?'Original ultrasonic':'Ultrasonic';}
  if(m==='groundTemp'&&['rugged_troll','mx2001'].includes(r.telemetry_type)){v=temp(r);source=r.telemetry_type==='rugged_troll'?'Rugged TROLL 100':'HOBO MX2001';}
- if(!Number.isFinite(v))continue;const k=source+'|'+(r.station_epoch||'current')+'|'+(r.metrics?.logger_mac||'');
+ if(!Number.isFinite(v))continue;const k=source+'|'+(r.station_epoch||'current')+'|'+(r.metrics?.logger_mac||'')+'|'+(r.source_node_num??r.node_num);
  if(!groups.has(k))groups.set(k,{...base,source,label:name+' · '+source,points:new Map(),mac:r.metrics?.logger_mac||'',epoch:r.station_epoch||'current'});
  groups.get(k).points.set(x,{x,y:v,original:v,quality:'',sourceNode:r.source_node_num??id});}
  return [...groups.values()].map(s=>({...s,points:[...s.points.values()].sort((a,b)=>a.x-b.x)}));
@@ -1169,6 +1184,7 @@ function waPick(root,series,label){if(!series.length){waNotice(root,'No '+label+
 function waSampleNote(root,h,data){if(h>=2160||data?.sample_interval_hours)waNotice(root,'Long-range local records may be sampled (one record per '+(data?.sample_interval_hours|| (h>=8760?24:6))+' h bucket). Counts and extrema are for returned observations, not full-resolution records.',true);if(data?.gauge_errors?.length)waNotice(root,'One or more external state series were unavailable.',true);}
 async function waLab(root,id,m,h,check){
  const yid=Number($('waYStation').value),ym=$('waYMetric').value,split=$('waSplit').value;
+ if(!waEligible(id,m)||!waEligible(yid,ym)){waNotice(root,'Choose a compatible variable for each axis.',true);return;}
  const [a,b]=await Promise.all([waFetch(id,h),waFetch(yid,h)]);if(!check())return;
  waSampleNote(root,h,a);const x=waPick(root,waSeries(id,m,a,h),'X'),y=waPick(root,waSeries(yid,ym,b,h),'Y');if(!x||!y)return;
  if(x.mac&&y.mac&&x.mac===y.mac&&id!==yid)waNotice(root,'The same logger MAC occurs at both stations. These series may not be independent.',true);
@@ -1176,7 +1192,7 @@ async function waLab(root,id,m,h,check){
  const step=Math.max(1,a.sample_interval_hours||0,b.sample_interval_hours||0,h>=8760?24:h>=2160?6:1)*3600000,A=waBins(x.points,step),B=waBins(y.points,step),p=waPairs(A,B),fit=waRegression(p.x,p.y),rank=waRegression(waRank(p.x),waRank(p.y));
  waNotice(root,'X: '+x.label+' · Y: '+y.label+' · '+(step/3600000)+' h UTC-bin medians. '+p.x.length+' paired bins.');
  waCards(root,[['Paired bins',p.x.length],['Pearson r',waFmt(fit?.r,3)],['Spearman ρ',waFmt(rank?.r,3)],['Linear R²',waFmt(fit?.r2,3)]]);
- if(fit){waNotice(root,'Exploratory OLS: Y = '+waFmt(fit.intercept,4)+' + '+waFmt(fit.slope,4)+' × X. Serial dependence and common seasonality can inflate correlation; no causal or significance claim.');waPlot(root,[{label:'Paired bin medians',points:p.x.map((v,i)=>({x:v,y:p.y[i]}))}],{xLabel:waMetrics[m].unit,yLabel:waMetrics[ym].unit,scatter:true});}
+ if(fit){waNotice(root,'Exploratory OLS: Y = '+waFmt(fit.intercept,4)+' + '+waFmt(fit.slope,4)+' × X. Serial dependence and common seasonality can inflate correlation; no causal or significance claim.');waPlot(root,[{label:'Paired bin medians',points:p.x.map((v,i)=>({x:v,y:p.y[i]}))}],{xLabel:waMetrics[m].label+' ('+waMetrics[m].unit+')',yLabel:waMetrics[ym].label+' ('+waMetrics[ym].unit+')',scatter:true});}
  else waNotice(root,'At least three paired bins with variation in both variables are required.',true);
  const lags=[];for(let l=-Math.floor(24*3600000/step);l<=Math.floor(24*3600000/step);l++){const p=waPairs(A,B,l),f=waRegression(p.x,p.y);if(p.x.length>=8&&f)lags.push({x:l*step/3600000,y:f.r,n:p.x.length});}
  if(lags.length){root.append(waEl('h3','','Lagged correlation'));waPlot(root,[{label:'Pearson r · ≥8 paired bins',points:lags}],{xLabel:'Lag (hours; positive = X earlier)',yLabel:'r'});const best=[...lags].sort((a,b)=>Math.abs(b.y)-Math.abs(a.y))[0];waNotice(root,'Strongest absolute correlation: '+waFmt(best.y,3)+' at '+best.x+' h ('+best.n+' pairs). Exploratory multiple-lag scan; not a travel-time estimate.');}
@@ -1265,13 +1281,14 @@ async function waReplay(root,m,h,check){
  slider.addEventListener('input',render);back.onclick=()=>{slider.value=String(Math.max(0,Number(slider.value)-1));render();};next.onclick=()=>{slider.value=String(Math.min(steps,Number(slider.value)+1));render();};play.onclick=()=>{if(waState.replayTimer!==null){waStopReplay();play.textContent='Play';return;}if(Number(slider.value)>=steps)slider.value='0';play.textContent='Pause';waState.replayTimer=setInterval(()=>{if(!check()||Number(slider.value)>=steps){waStopReplay();play.textContent='Play';return;}slider.value=String(Number(slider.value)+1);render();},300);};render();waState.replay={slider};
 }
 async function waRun(tool){
- if(!waState.open)return;waStopReplay();waState.cache.clear();const token=++waState.token,root=$('wa-'+tool),id=Number($('waStation').value),m=$('waMetric').value,h=Number($('waHours').value),check=()=>waState.open&&token===waState.token&&waStations().some(s=>s.id===id);root.replaceChildren();waNotice(root,'Loading authorized observations…');const button=document.querySelector('[data-wa-run="'+tool+'"]');button.disabled=true;
+ if(!waState.open)return;waStopReplay();waState.cache.clear();const token=++waState.token,root=$('wa-'+tool),lab=tool==='lab',id=Number($(lab?'waXStation':'waStation').value),m=$(lab?'waXMetric':'waMetric').value,h=Number($(lab?'waLabHours':'waHours').value),yid=lab?Number($('waYStation').value):null,check=()=>waState.open&&token===waState.token&&waStations().some(s=>s.id===id)&&(!lab||waStations().some(s=>s.id===yid));root.replaceChildren();waNotice(root,'Loading authorized observations…');const button=document.querySelector('[data-wa-run="'+tool+'"]');button.disabled=true;
  try{const content=waEl('div');switch(tool){case 'lab':await waLab(content,id,m,h,check);break;case 'events':await waEventRun(content,id,h,check);break;case 'heat':await waHeat(content,id,m,h,check);break;case 'rating':await waRating(content,id,h,check);break;case 'calendar':await waCalendar(content,id,m,h,check);break;case 'health':await waHealth(content,check);break;case 'replay':await waReplay(content,m,h,check);break;}if(check())root.replaceChildren(content);}catch(e){if(check()){root.replaceChildren();waNotice(root,'Unable to complete analysis: '+String(e.message||e),true);}}finally{button.disabled=false;}
 }
 $('waToggle').addEventListener('click',()=>waState.open?waClose():waOpen());$('waClose').addEventListener('click',()=>waClose());
-for(const id of ['waStation','waMetric','waYStation','waYMetric','waHours'])$(id).addEventListener('change',()=>{waClear();waRefreshOptions();});
+for(const id of ['waStation','waMetric','waHours'])$(id).addEventListener('change',()=>{waClear();waRefreshOptions();});
+for(const id of ['waXStation','waXMetric','waYStation','waYMetric','waLabHours','waSplit'])$(id).addEventListener('change',()=>{waState.token++;$('wa-lab').replaceChildren();document.querySelector('[data-wa-run="lab"]').disabled=false;waRefreshLabOptions();});
 document.querySelectorAll('[data-wa-run]').forEach(b=>b.addEventListener('click',()=>waRun(b.dataset.waRun)));
-document.querySelectorAll('[data-wa-tool]').forEach(d=>d.addEventListener('toggle',()=>{if(d.open)for(const other of document.querySelectorAll('[data-wa-tool]'))if(other!==d)other.open=false;if(!d.open&&d.dataset.waTool==='replay')waStopReplay();}));
+document.querySelectorAll('[data-wa-tool]').forEach(d=>d.addEventListener('toggle',()=>{if(d.open)for(const other of document.querySelectorAll('[data-wa-tool]'))if(other!==d)other.open=false;if(!d.open&&d.dataset.waTool==='replay')waStopReplay();const labOpen=Boolean(document.querySelector('[data-wa-tool="lab"]')?.open);$('waSharedControls').hidden=labOpen;$('waMethod').hidden=labOpen;}));
 
 load();
 })();
