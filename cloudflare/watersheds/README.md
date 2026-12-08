@@ -1,5 +1,15 @@
 # Native Cloudflare watershed monitoring
 
+## Station identity update — December 7, 2026 (MST)
+
+| Current display name | Previous display name | Node ID | Decimal node number |
+| --- | --- | --- | ---: |
+| Castle Creek at Castleton | Castle Valley 3 | `!26966f7a` | 647393146 |
+| Small Seed | Castle Valley 1 | `!6459c5bf` | 1683604927 |
+| DYP01 | Castle Valley 2 | `!55ca0677` | 1439303287 |
+
+Display names changed only; node identity, telemetry history, rating configuration, polling modes and intervals, and public/private visibility remain unchanged. Existing Heltec V20 R14 radio command aliases such as `CV3` remain valid; use `POLL CV3 READ ALL` or `SCHED 1 CV3 1HR HOBO` as documented. The rename does not require a firmware flash. The Castle Valley client/workspace and Castleton site name are unchanged.
+
 ## Production status — December 3, 2026
 
 Production ingestion, monitoring, owner administration, public subscriptions, alerts and emergency replay run on Cloudflare. The current Moab application is **Heltec V20 R1**, manually flashed over local Wi-Fi on December 2 after the verified V18 endpoint migration and V19 elapsed-time rescue scheduler. The operator received `AQ V20` replies and native storage now contains real `heltec_wired` air-quality observations. No additional flash was performed by the December 3 maintenance.
