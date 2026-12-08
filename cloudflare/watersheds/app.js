@@ -74,7 +74,7 @@ export async function appFetch(request,env,ctx={waitUntil(){}}){
    const includePrivate=await owner(request,env);
    if(path==='/api/watershed-readings'||path==='/api/readings'){
     const n=url.searchParams.get('node'),node=n===null?null:Number(n);
-    if(node!==null&&(!Number.isSafeInteger(node)||node<1||node>4294967295))throw new ApiError('Invalid station');
+    if(node!==null&&(!Number.isSafeInteger(node)||node<1||(node>4294967295&&node!==4294967296)))throw new ApiError('Invalid station');
     if(node!==null&&privateStation(node)&&!publicAirStation(node)&&!includePrivate)throw new ApiError('Private station login required',403);
     const value=Number(url.searchParams.get('hours')||168),hours=[6,12,24,72,168,336,720,1440,2160,8760,1000000].includes(value)?value:path==='/api/readings'?Math.max(1,Math.min(8760,Math.trunc(value)||24)):168;
     const data=await readData(env.DB,hours,includePrivate,node,env.DYP_TELEMETRY);
@@ -85,6 +85,7 @@ export async function appFetch(request,env,ctx={waitUntil(){}}){
     return json({ok:true,hours,...data});
    }
    if(path==='/api/water-quality')return json({ok:true,...await waterQuality(env.DB)});
+   if(path==='/api/pack-creek-ph'&&privateStation(Number(url.searchParams.get('node')||1949224949))&&!includePrivate)throw new ApiError('Private station login required',403);
    if(path==='/api/pack-creek-ph')return json({ok:true,...await phHistory(env.DB,Number(url.searchParams.get('node')||1949224949),Number(url.searchParams.get('hours')||12))});
    if(path==='/api/rating-curves')return json({ok:true,...await ratingCatalog(env.DB,url.searchParams.has('node')?Number(url.searchParams.get('node')):null,includePrivate)});
    if(path==='/api/visitor-count')return await visitors(request,env);
