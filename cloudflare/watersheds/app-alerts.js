@@ -2,7 +2,7 @@ import {rateReading} from '../../lib/watershed-rating.js';
 import {readingValue,temperatureAlertText} from './rule-values.js';
 import {ApiError,all,first,run,decodeReading,decodeRule,parse,now} from './app-common.js';
 import {stations} from './app-data.js';
-import {alertDashboardUrl} from './rules.js';
+import {alertDashboardUrl,publicAlertAllowed} from './rules.js';
 export async function sendEmail(env,to,subject,text,idempotencyKey){
  if(env.ALERTS_ENABLED!=='true')throw new ApiError('Email delivery is disabled in this environment',503);
  if(!env.EMAIL_PROVIDER_KEY||!env.EMAIL_SENDER)throw new ApiError('Email delivery unavailable',503);
@@ -66,8 +66,11 @@ export async function dispatch(env,limit=4){
    RETURNING *`,new Date(Date.now()+120000).toISOString(),now());
   if(!row)break;
   if(Date.now()-Date.parse(row.created_at)>23*3600000){await run(env.DB,"UPDATE alert_deliveries SET status='failed',error='Retry window expired; review before resending' WHERE id=?",row.id);continue;}
+  const rule=await first(env.DB,'SELECT * FROM alert_rules WHERE id=?',row.rule_id);
+  if(!rule||(rule.owner_email&&(!publicAlertAllowed(rule)||row.recipient!==rule.owner_email))){await run(env.DB,"UPDATE alert_deliveries SET status='cancelled',error='Invalid public subscription scope or missing rule' WHERE id=?",row.id);continue;}
   try{
-   const providerId=await sendEmail(env,row.recipient,row.subject,row.body,'watershed-alert-'+row.id);
+   const body=String(row.body).replace(/^Dashboard: .*$/gm,'Dashboard: '+alertDashboardUrl(rule));
+   const providerId=await sendEmail(env,row.recipient,row.subject,body,'watershed-alert-'+row.id);
    await run(env.DB,"UPDATE alert_deliveries SET status='sent',sent_at=?,provider_id=?,error=NULL WHERE id=?",now(),providerId,row.id);sent++;
   }catch{
    await run(env.DB,"UPDATE alert_deliveries SET status=?,error='Email send failed; check service credentials and sender',next_attempt_at=? WHERE id=?",row.attempts>=10?'failed':'pending',new Date(Date.now()+300000).toISOString(),row.id);
