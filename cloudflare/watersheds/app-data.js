@@ -19,7 +19,7 @@ const publicAirReading=r=>{const metrics={source:'heltec_wired'};for(const key o
 const STATION_LABELS=new Map([[4241345683,"Mom's Radio"],[1683604927,'Small Seed'],[647393146,'Castle Creek at Castleton']]);
 const DYP_STATIONS=[{node_num:1439303287,station_name:'DYP01'},{node_num:1668198402,station_name:'South Cottonwood'}].map(s=>({...s,waterbody:'',station_type:'distance',rating_curve:null}));
 export async function privateStationLabels(db){
- return [...await stations(db,true),...DYP_STATIONS.filter(s=>s.node_num!==1668198402)].filter(s=>privateStation(s.node_num)).map(({node_num,station_name})=>({node_num,station_name}));
+ return [...await stations(db,true),...DYP_STATIONS.filter(s=>s.node_num!==1668198402)].filter(s=>privateStation(s.node_num)&&s.node_num!==1695962694).map(({node_num,station_name})=>({node_num,station_name}));
 }
 async function dypFeed(db,node,cutoff,bucket){
  const selected=DYP_STATIONS.filter(s=>node===null||s.node_num===node);
@@ -69,7 +69,8 @@ export async function readData(db,hours=168,includePrivate=false,node=null,dypDb
  const main=await stations(db,includePrivate,true),list=dypDb?[...main,...DYP_STATIONS.filter(s=>s.node_num!==1668198402&&(includePrivate||!privateStation(s.node_num))),STATE_GAUGE_STATION]:main,ids=main.map(s=>s.node_num);
  if(node!==null&&!list.some(s=>s.node_num===node))throw new ApiError(privateStation(node)?'Private station login required':'Station unavailable',privateStation(node)?403:404);
  if(!ids.length)return {stations:[],readings:[],latest:[],recent:[],sensor_events:[],rating_measurements:[],cc01_polling:null,sample_interval_hours:null};
- const historyIds=node===null?ids:[node],bucket=hours>=8760?86400:hours>=2160?21600:hours>=1440?7200:0;
+ const mergedCottonwood=includePrivate&&node===1668198402;
+ const historyIds=node===null?ids:mergedCottonwood?[1668198402,1695962694]:[node],bucket=mergedCottonwood?0:hours>=8760?86400:hours>=2160?21600:hours>=1440?7200:0;
  const cutoff=new Date(Date.now()-Math.min(hours,1000000)*3600000).toISOString();
  const fields='o.source_id AS id,o.node_num,s.station_name,o.observed_at,o.received_at,o.telemetry_type,o.temperature_c,o.metrics,o.radio';
  const safeFilter=includePrivate?'':' AND '+publicAirPredicate;
@@ -92,9 +93,10 @@ export async function readData(db,hours=168,includePrivate=false,node=null,dypDb
  ]);
  const curves=list.filter(s=>s.rating_curve?.active===true).map(s=>({...s.rating_curve,node_num:s.node_num}));
  const rate=rows=>rateReadings(rows.map(decodeReading).filter(r=>currentStationReading(r)&&(Number(r.node_num)!==CASTLE_VALLEY_3||Date.parse(r.observed_at)>=Date.parse(CASTLE_VALLEY_3_PUBLIC_AT))),curves).map(correctMoabWiredTemperature).map(r=>STATION_LABELS.has(Number(r.node_num))?{...r,station_name:STATION_LABELS.get(Number(r.node_num))}:r).map(r=>!includePrivate&&publicAirStation(r.node_num)?publicAirReading(r):r);
+ const cottonwoodHistory=r=>includePrivate&&(node===null||mergedCottonwood)&&[1695962694,1668198402].includes(Number(r.node_num))?{...r,source_node_num:Number(r.node_num),station_name:'South Cottonwood',node_num:1668198402,station_epoch:Number(r.node_num)===1695962694?'historical':'replacement'}:r;
  const seen=new Set(),sensor_events=events.filter(e=>{if(seen.has(e.sensor))return false;seen.add(e.sensor);return true;});
  const cc01_polling=controls?Object.fromEntries(Object.entries(controls).map(([k,v])=>[k,k.endsWith('_enabled')&&v!==null?Boolean(v):v])):null;
- return {stations:list.map(s=>({...s,rating_curve:s.rating_curve?.active===true?s.rating_curve:null})),readings:[...rate(history),...rateReadings(dyp.history,curves),...gauge.history].sort((a,b)=>b.observed_at.localeCompare(a.observed_at)),latest:[...rate(latest),...rateReadings(dyp.latest,curves),...gauge.latest],recent:[...rate(recent),...rateReadings(dyp.recent,curves),...gauge.recent],
+ return {stations:list.map(s=>({...s,rating_curve:s.rating_curve?.active===true?s.rating_curve:null})),readings:[...rate(history),...rateReadings(dyp.history,curves),...gauge.history].map(cottonwoodHistory).sort((a,b)=>b.observed_at.localeCompare(a.observed_at)),latest:[...rate(latest),...rateReadings(dyp.latest,curves),...gauge.latest],recent:[...rate(recent),...rateReadings(dyp.recent,curves),...gauge.recent],
   rating_measurements:[...oldPoints.map(p=>({...p,point_id:'old-cottonwood:'+p.measurement_time,measured_at:p.measurement_time,discharge_cfs:p.observed_discharge_cfs,point_quality:p.measurement_quality||'observed',included_in_rating:true,rating_curve_version:2})),...measurements.filter(m=>includePrivate||!publicAirStation(m.node_num)).map(m=>({...m,included_in_rating:Boolean(m.included_in_rating)})),...archived.filter(p=>(includePrivate||!publicAirStation(p.node_num))&&!measurements.some(m=>m.node_num===p.node_num&&m.stage_ft===p.stage_ft)).map(p=>({...p,point_id:`archive-${p.node_num}-${p.curve_version}-${p.stage_ft}`,discharge_cfs:p.final_discharge_cfs,point_quality:p.point_type,included_in_rating:Boolean(p.included),rating_curve_version:p.curve_version}))],sensor_events:includePrivate?sensor_events:[],cc01_polling:includePrivate?cc01_polling:null,sample_interval_hours:bucket?bucket/3600:null};
 }
 export async function waterQuality(db){
