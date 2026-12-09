@@ -54,6 +54,46 @@ const transmissionDetail=r=>transmissionLabel(r)?' · '+transmissionLabel(r):'';
 const ratedFlow=r=>stage(r)!==null?n(r?.discharge_cfs):null;
 // Pack Creek discharge uses MX2001 stage exclusively, including historical plots and exports.
 const flow=r=>[4294967296,4294967297].includes(Number(r?.node_num))?n(r?.metrics?.published_discharge_cfs):Number(r?.node_num)===1949224949&&r?.telemetry_type!=='mx2001'?null:ratedFlow(r);
+
+ // CVIC 9921 / MLID 4958088: provisional local rating, 2026-12-09.
+ // Historical h and state Q are interpolated between bracketing hourly records;
+ // Dec 9 uses the operator's field stage and non-simultaneous latest state Q.
+ // Preserve all comparison observations; flag the two changing-stage samples.
+const CVIC_NODE=4294967296,CVIC_RATING_VERSION='CVIC local V1 · 2026-12-09';
+const CVIC_POINTS=[
+ ['2025-08-11',0.3135,0.31,0.654,true,''],
+ ['2025-09-30',0.4421166666666667,0.84,1.1144333333333333,true,''],
+ ['2025-10-21',0.3783666666666667,0.30,0.8754166666666667,true,''],
+ ['2025-11-25',0.597,0.80,1.777,true,''],
+ ['2026-01-22',0.9238,2.30,3.5754,false,'QA/QC: stage rose from 0.531 to 1.022 ft in one hour'],
+ ['2026-02-18',0.518,2.00,1.42445,true,'Recent precipitation noted'],
+ ['2026-03-17',0.5511333333333333,1.40,1.5666,true,''],
+ ['2026-05-20',0.3448333333333333,0.70,0.758,true,'State stage used; field staff note 0.39 ft'],
+ ['2026-06-23',0.2901,0.50,0.5813,true,'Field staff note 0.30 ft'],
+ ['2026-07-29',0.26335,0.50,0.4994,true,''],
+ ['2026-09-01',0.2795833333333333,0.30,0.5480333333333333,true,''],
+ ['2026-10-20',0.2887333333333333,0.9775,0.5773333333333333,false,'QA/QC: stage fell from 0.332 to 0.288 ft in one hour; manual discharge method recorded'],
+ ['2026-12-09',0.25,0.20,0.468,true,'Field stage and Q; published Q from earlier observation, not simultaneous']
+].map(([date,h,q,published,included,note])=>({date,h,q,published,included,note}));
+function cvicFit(points){
+ const p=points.filter(v=>v.included).sort((a,b)=>a.h-b.h),blocks=[];
+ for(let i=0;i<p.length;i++){
+  blocks.push({start:i,end:i,sum:p[i].q,count:1});
+  while(blocks.length>1&&blocks.at(-2).sum/blocks.at(-2).count>blocks.at(-1).sum/blocks.at(-1).count){
+   const b=blocks.pop(),a=blocks.pop();blocks.push({start:a.start,end:b.end,sum:a.sum+b.sum,count:a.count+b.count});
+  }
+ }
+ return blocks.flatMap(b=>p.slice(b.start,b.end+1).map(v=>({h:v.h,q:b.sum/b.count})));
+}
+const CVIC_KNOTS=cvicFit(CVIC_POINTS);
+function cvicRating(h){
+ if(typeof h!=='number'||!Number.isFinite(h)||h<CVIC_KNOTS[0].h||h>CVIC_KNOTS.at(-1).h)return null;
+ if(h===CVIC_KNOTS[0].h)return CVIC_KNOTS[0].q;
+ for(let i=1;i<CVIC_KNOTS.length;i++){const a=CVIC_KNOTS[i-1],b=CVIC_KNOTS[i];if(h<=b.h)return a.q+(b.q-a.q)*(h-a.h)/(b.h-a.h);}
+ return null;
+}
+const cvicCorrected=r=>Number(r?.node_num)===CVIC_NODE&&r?.telemetry_type==='state_gauge_stage'?cvicRating(stage(r)):null;
+
 const date=iso=>new Date(iso).toLocaleString('en-US',{timeZone:'America/Denver',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
 const shortDate=ms=>new Date(ms).toLocaleString('en-US',{timeZone:'America/Denver',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 const value=(v,d=2)=>v===null?'—':v.toFixed(d);
@@ -71,6 +111,7 @@ const mathesonElevation=r=>{const depth=mathesonDepth(r);return depth===null?nul
 const ph=r=>{const v=n(r?.metrics?.ph);return v!==null&&v>=0&&v<=14?v:null;};
 const metrics={ph:{label:'Water pH',unit:'pH',convert:ph,color:'#7953a5',decimals:2},flow:{label:'Estimated discharge',unit:'cfs',convert:flow,color:'#2c7e70',decimals:2},stage:{label:'Creek stage',unit:'ft',convert:plottedStage,color:'#2c7e70',decimals:2},elevation:{label:'Water-surface elevation',unit:'ft',convert:mathesonElevation,color:'#486a8a',decimals:2},temp:{label:'Water temperature',unit:'°F',convert:temp,color:'#a26743',decimals:1},battery:{label:'Battery charge',unit:'%',convert:battery,color:'#65759b',decimals:0}};
 Object.assign(metrics,{
+ corrected:{label:'Locally corrected discharge',unit:'cfs',convert:cvicCorrected,color:'#137f70',decimals:2},
  aht:{label:'AHT wired temperature',unit:'°F',convert:ahtTemp,color:'#b46a2c',decimals:1},
  distance:{label:'Sensor-to-water distance',unit:'ft',convert:rawDistance,color:'#486a8a',decimals:2},
  hoboStage:{label:'MX2001 stage',unit:'ft',convert:stage,color:'#a45d39',decimals:2},
@@ -527,21 +568,51 @@ function renderConditions(){
  const summary=document.createElement('p');summary.className='station-location';summary.textContent=instrumentationSummary(station);$('instrumentation').querySelector('h3').insertAdjacentElement('afterend',summary);
 }
 function instrumentationSummary(station){return station.kind==='gauge'?station.detail+' · Independent state-operated gauge; no mesh radio':station.detail;}
+
+function cvicCurveMarkup(){
+ const W=650,H=265,L=48,R=20,T=12,B=35,x=h=>L+(h-.2)/.8*(W-L-R),y=q=>H-B-q/4*(H-B-T);
+ const poly=p=>p.map(v=>x(v.h).toFixed(1)+','+y(v.q).toFixed(1)).join(' ');
+ let svg='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="CVIC stage-discharge comparison: published versus independent provisional rating" style="display:block;width:100%;max-width:760px">';
+ for(let q=0;q<=4;q++)svg+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(q)+'" y2="'+y(q)+'" stroke="currentColor" opacity=".15"/><text x="'+(L-8)+'" y="'+(y(q)+4)+'" text-anchor="end" font-size="11" fill="currentColor">'+q+'</text>';
+ for(let i=1;i<=5;i++){const h=i*.2;svg+='<text x="'+x(h)+'" y="'+(H-B+17)+'" text-anchor="middle" font-size="11" fill="currentColor">'+h.toFixed(1)+'</text>';}
+ svg+='<polyline points="'+poly(CVIC_POINTS.slice().sort((a,b)=>a.h-b.h).map(p=>({h:p.h,q:p.published})))+'" stroke="#b87926" stroke-width="2" fill="none"/>';
+ svg+='<polyline points="'+poly(CVIC_KNOTS)+'" stroke="#137f70" stroke-width="3" fill="none"/>';
+ for(const p of CVIC_POINTS)svg+='<circle cx="'+x(p.h)+'" cy="'+y(p.q)+'" r="4" fill="'+(p.included?'#137f70':'none')+'" stroke="'+(p.included?'#137f70':'#b42318')+'" stroke-width="2"><title>'+p.date+' · '+p.h.toFixed(3)+' ft · '+p.q+' cfs'+(p.included?'':' · excluded from fit')+'</title></circle>';
+ svg+='<text x="'+((L+W-R)/2)+'" y="'+(H-3)+'" text-anchor="middle" font-size="11" fill="currentColor">Gauge stage (ft)</text><text x="12" y="'+((T+H-B)/2)+'" transform="rotate(-90 12 '+((T+H-B)/2)+')" text-anchor="middle" font-size="11" fill="currentColor">Discharge (cfs)</text></svg>';
+ const rows=CVIC_POINTS.map(p=>'<tr><td>'+p.date+'</td><td>'+p.h.toFixed(3)+'</td><td>'+p.q+'</td><td>'+p.published.toFixed(3)+'</td><td>'+value(cvicRating(p.h),3)+'</td><td title="'+htmlSafe(p.note)+'">'+(p.included?'Included':'Excluded · QA/QC')+(p.note?' · '+htmlSafe(p.note):'')+'</td></tr>').join('');
+ return '<p><strong>'+CVIC_RATING_VERSION+'</strong> · Equal-weight monotone least-squares fit (isotonic regression), linear interpolation between fitted stage knots. No extrapolation outside 0.250–0.597 ft. 11 of 13 comparisons used; two changing-stage pairs retained for QA/QC but excluded. Apr 16, 2026 and 45 pre-archive records have no comparable state readings.</p><p style="font-size:.9rem"><span style="color:#137f70;font-weight:700">Teal line: local rating</span> · <span style="color:#b87926;font-weight:700">Amber line: published comparison</span> · Filled circles: included field Q · Open red circles: excluded field Q.</p>'+svg+'<div style="overflow-x:auto"><table class="measurement-table"><thead><tr><th>Date</th><th>Stage (ft)</th><th>Field Q (cfs)</th><th>State Q (cfs)</th><th>Local fit (cfs)</th><th>Fit status / notes</th></tr></thead><tbody>'+rows+'</tbody></table></div><p>State discharge is preserved. Local estimates use state stage at each observation time, not state Q multiplied by a constant. Historic field methods and datum consistency are not fully verified. Dec 9 state Q is not time-matched.</p>';
+}
+function renderCvicRating(){
+ const active=state.node===CVIC_NODE,flowCard=$('flowCard');
+ let card=$('cvicCorrectedCard'),button=document.querySelector('[data-metric="corrected"]'),details=$('cvicRatingComparison');
+ if(active&&!card&&flowCard){card=document.createElement('article');card.className='reading flow';card.id='cvicCorrectedCard';card.innerHTML='<p class="eyebrow">Corrected discharge · provisional</p><div class="number"><strong id="cvicCorrectedValue">—</strong><span>cfs</span></div><p id="cvicCorrectedTime" class="timestamp"></p><div id="cvicCorrectedNote" class="reading-foot"></div>';flowCard.insertAdjacentElement('afterend',card);}
+ if(active&&!button){const anchor=document.querySelector('[data-metric="flow"]');if(anchor){button=document.createElement('button');button.type='button';button.dataset.metric='corrected';button.textContent='Corrected vs published';button.setAttribute('aria-pressed','false');button.addEventListener('click',()=>{if(state.node!==CVIC_NODE)return;state.metric='corrected';document.querySelectorAll('[data-metric]').forEach(x=>x.setAttribute('aria-pressed',String(x===button)));renderChart();});anchor.insertAdjacentElement('afterend',button);}}
+ if(active&&!details){const anchor=$('ratingPoints')||$('readingCards');if(anchor){details=document.createElement('details');details.id='cvicRatingComparison';details.style.margin='16px 0';details.style.padding='12px';details.style.border='1px solid currentColor';details.style.borderRadius='8px';details.innerHTML='<summary style="cursor:pointer;font-weight:700">Local rating curve and field comparisons (13)</summary>'+cvicCurveMarkup();anchor.insertAdjacentElement('afterend',details);}}
+ if(card)card.hidden=!active;if(button){button.hidden=!active;button.setAttribute('aria-pressed',String(active&&state.metric==='corrected'));}if(details)details.hidden=!active;
+ if(!active||!card)return;
+ const row=latest('state_gauge_stage',stage),h=row?stage(row):null,q=cvicRating(h);
+ $('cvicCorrectedValue').textContent=value(q,2);
+ $('cvicCorrectedTime').textContent=row?'Stage observed '+date(row.observed_at)+' · '+h.toFixed(3)+' ft':'No state stage available';
+ $('cvicCorrectedNote').textContent=CVIC_RATING_VERSION+' · '+(h===null?'Awaiting stage':q===null?'Outside calibrated range; no estimate':'11-point field fit · 0.250–0.597 ft · not an official state rating');
+}
+
 function selectStation(){
+ if(state.metric==='corrected'&&state.node!==CVIC_NODE)state.metric=site().flow?'flow':'stage';
  syncGaugeControls();
  if(site().replacement&&!['flow','distance','battery','temp','hoboStage','ultrasonicStage'].includes(state.metric))state.metric='ultrasonicStage';
  if(!site().replacement&&['distance','hoboStage','ultrasonicStage'].includes(state.metric))state.metric=site().flow?'flow':site().radioOnly?'battery':['relay','air'].includes(site().kind)?'temp':'stage';
- if(site().kind==='gauge'&&!['flow','stage','daily'].includes(state.metric))state.metric='flow';
+ if(site().kind==='gauge'&&!['flow','stage','daily','corrected'].includes(state.metric))state.metric='flow';
  if(site().kind!=='gauge'&&state.metric==='daily')state.metric=site().flow?'flow':site().radioOnly?'battery':['relay','air'].includes(site().kind)?'temp':'stage';
  if((airMetrics.includes(state.metric)||state.metric==='aht')&&!moab())state.metric=['relay','air'].includes(site().kind)?'temp':site().kind==='groundwater'?'elevation':site().flow?'flow':'stage';
  if(state.metric==='ph'&&!phStation(state.node))state.metric=site().radioOnly?'battery':['relay','air'].includes(site().kind)?'temp':site().kind==='groundwater'?'elevation':site().flow?'flow':'stage';
  ensureMeasurementMarkup();
  state.readings=state.allReadings.filter(r=>Number(r.node_num)===state.node);state.latest=state.allLatest.filter(r=>Number(r.node_num)===state.node);state.recent=state.allRecent.filter(r=>Number(r.node_num)===state.node);state.measurementPage=0;
  if(['relay','air'].includes(site().kind)&&['flow','stage','elevation'].includes(state.metric))state.metric='temp';else if(state.metric==='elevation'&&site().kind!=='groundwater')state.metric=site().flow?'flow':'stage';else if(site().kind==='groundwater'&&['flow','stage'].includes(state.metric))state.metric='elevation';else if(state.metric==='flow'&&!site().flow)state.metric='stage';
- renderConditions();renderChart();showRatingEquation();renderRatingMeasurements();renderRows();renderRoutes();
+ renderConditions();renderCvicRating();renderChart();showRatingEquation();renderRatingMeasurements();renderRows();renderRoutes();
 }
 function series(){
  const m=metrics[state.metric];
+ if(state.node===CVIC_NODE&&state.metric==='corrected'){const points=convert=>state.readings.filter(r=>convert(r)!==null).map(r=>({x:Date.parse(r.observed_at),y:convert(r),r})).sort((a,b)=>a.x-b.x);return [{type:'state_gauge_flow',color:'#b87926',points:points(flow)},{type:'cvic_corrected',color:'#137f70',points:points(cvicCorrected)}];}
  if(site().replacement){const groups=state.metric==='hoboStage'?[[true,'mx2001','#65759b'],[false,'mx2001',m.color]]:state.metric==='ultrasonicStage'?[[true,'water_distance','#b47b4e'],[false,'water_distance',m.color]]:state.metric==='flow'?[[true,'water_distance','#b47b4e'],[true,'mx2001','#65759b'],[false,'water_distance',m.color]]:state.metric==='temp'?[[true,'mx2001','#b47b4e'],[false,'mx2001',m.color]]:state.metric==='battery'?[[true,'device','#b47b4e'],[false,'device',m.color]]:[[true,'water_distance','#b47b4e'],[false,'water_distance',m.color]];return groups.map(([old,type,color])=>({type,color,points:state.readings.filter(r=>oldCottonwood(r)===old&&r.telemetry_type===type&&m.convert(r)!==null).map(r=>({x:Date.parse(r.observed_at),y:m.convert(r),r})).sort((a,b)=>a.x-b.x)}));}
  if(site().kind==='gauge')return [{type:'state_gauge',color:m.color,points:state.readings.filter(r=>m.convert(r)!==null).map(r=>({x:Date.parse(r.observed_at),y:m.convert(r),r})).sort((a,b)=>a.x-b.x)}];
  if(moab()&&(airMetrics.includes(state.metric)||['temp','aht'].includes(state.metric))){const convert=state.metric==='temp'?hoboMoabTemp:m.convert;const type=state.metric==='temp'?'environment':'air_quality';return [{type,color:m.color,points:state.readings.filter(r=>r.telemetry_type===type&&convert(r)!==null).map(r=>({x:Date.parse(r.observed_at),y:convert(r),r})).sort((a,b)=>a.x-b.x)}]};
@@ -570,6 +641,7 @@ function renderChart(){
  $('chartLegend').textContent=state.metric==='ph'?'HOBO MX2501 · pH · gateway receipt time':state.metric==='elevation'?'Water-surface elevation · joined TROLL + MX2001 record · brown line is land surface at 3,966.78 ft':state.metric==='battery'?'Battery percentage · device telemetry':state.metric==='stage'?(site().kind==='distance'?'DYP-A08 · raw distance, not stream stage':site().kind==='groundwater'?'Water above each logger · shown separately because instrument depths differ':site().mxOnly?'HOBO MX2001 pressure-based stage':site().sensor+' stage (teal) · HOBO MX2001 stage (clay)'):state.metric==='flow'?(site().mxOnly?'Provisional discharge estimate · HOBO MX2001 stage (2-point linear model)':'Estimated discharge · '+(state.node===1949224949?'HOBO MX2001':site().sensor)+' stage'):(['relay','air'].includes(site().kind)?'Air temperature · '+site().name:site().kind==='groundwater'?'Groundwater temperature · TROLL 100 (blue) | MX2001 (orange) · independent records':'Water temperature · HOBO MX2001');
  if(site().replacement)$('chartLegend').textContent=({hoboStage:'MX2001 stage (ft): original (blue-gray), replacement (clay). Independent installation datums.',ultrasonicStage:'Calibrated ultrasonic stage (ft): original MB7388 (brown), replacement DYP-A08 (teal). Raw distance excluded.',flow:'Rated discharge: original rating V2 and replacement rating kept separate.',distance:'Raw sensor-to-water distance (ft): original (brown), replacement (blue). Not stage.',temp:'MX2001 water temperature (°F): original (brown), replacement (clay).',battery:'Battery charge: original (brown), replacement (blue-gray).'}[state.metric]||'')+' No connecting line across instruments or installations.';
  if(site().kind==='gauge')$('chartLegend').textContent=(state.metric==='stage'?'Published gauge height':state.metric==='daily'?'Published daily mean discharge':'Published hourly discharge')+' · Utah DWRi HydroServer';
+ if(state.node===CVIC_NODE&&state.metric==='corrected')$('chartLegend').textContent='Teal: provisional local rating V1, based on stage (0.250–0.597 ft); amber: original published hourly discharge. Local gaps include out-of-range stages; no local extrapolation.';
  const gapHours=site().kind==='gauge'&&state.metric==='daily'?30:state.metric==='ph'?3:site().kind==='groundwater'&&state.sampleIntervalHours===3?3:state.sampleIntervalHours?Math.max(3,2*state.sampleIntervalHours):3;
  $('gapLegend').innerHTML='<i aria-hidden="true"></i> Dashed amber: gaps over '+gapHours+'h'+(site().kind==='groundwater'&&gapHours<MATHESON_MX_GAP_TOLERANCE_HOURS?' (Matheson MX2001: over 3.5h)':'')+(site().kind==='groundwater'&&state.metric==='temp'?'; independent sensor histories, no connecting line':site().kind==='groundwater'?'; TROLL-to-HOBO transition':'')+' · unmeasured intervals';
  $('chartReadout').textContent='Select an observation to view its time and value.';
@@ -614,7 +686,7 @@ function renderChart(){
    const point=p=>x(p.x).toFixed(2)+','+y(p.y).toFixed(2);
    for(let i=0;i<s.points.length;i++){
      const p=s.points[i],prev=s.points[i-1];
-     if(i>0&&(p.x-prev.x>chartGapThresholdHours(state.node,prev,p,gapHours)*3600000||(s.type==='groundwater_handoff'&&prev.r.telemetry_type!==p.r.telemetry_type))){
+     if(i>0&&(p.x-prev.x>(s.type==='cvic_corrected'?1.1:chartGapThresholdHours(state.node,prev,p,gapHours))*3600000||(s.type==='groundwater_handoff'&&prev.r.telemetry_type!==p.r.telemetry_type))){
        if(current.length)segs.push(current);
        current=[p];gaps.push([prev,p]);
      }else current.push(p);
@@ -626,10 +698,11 @@ function renderChart(){
      svg+='<path class="chart-line" stroke="'+s.color+'" d="'+measured+'"/>';
    }
    for(const [a,b] of gaps){
+     if(s.type==='cvic_corrected')continue;
      svg+='<path class="chart-gap" d="M'+point(a)+' L'+point(b)+'" aria-label="Interpolated gap; no measurements between these times"><title>Missing observations · dashed interpolation, not measured values</title></path>';
    }
    s.points.forEach((p,i)=>{
-     const label=date(p.r.observed_at)+' · '+p.y.toFixed(m.decimals)+' '+m.unit+' · '+sensorLabel(p.r)+transmissionDetail(p.r)+(state.metric==='flow'&&p.r.discharge_rating_status?.startsWith('extrapolated')?' · extrapolated':'');
+     const label=date(p.r.observed_at)+' · '+p.y.toFixed(m.decimals)+' '+m.unit+' · '+(s.type==='cvic_corrected'?'Provisional local stage-discharge rating V1':sensorLabel(p.r))+transmissionDetail(p.r)+(state.metric==='flow'&&p.r.discharge_rating_status?.startsWith('extrapolated')?' · extrapolated':'');
      svg+='<circle class="chart-dot" cx="'+x(p.x).toFixed(2)+'" cy="'+y(p.y).toFixed(2)+'" r="3.5" fill="'+s.color+'" tabindex="0" data-series="'+si+'" data-point="'+i+'" aria-label="'+htmlSafe(label)+'"><title>'+htmlSafe(label)+'</title></circle>';
    });
  });
@@ -654,7 +727,7 @@ function recentColumns(){
   {label:'Source',cell:r=>transmissionLabel(r),cls:'measurement-source'}
  ];
  if(site().replacement)return [...common,{label:'Installation',cell:r=>oldCottonwood(r)?'Original · !65165646':'Replacement · !636eb002',cls:'measurement-source'},{label:'Sensor distance · ft',cell:r=>value(rawDistance(r)),cls:'measurement-value'},{label:'Calibrated stage · ft',cell:r=>value(stage(r)),cls:'measurement-value'},{label:'Discharge · cfs',cell:r=>value(flow(r)),cls:'measurement-value'},{label:'Rating version',cell:r=>r.rating_curve_version??'—',cls:'measurement-source'},{label:'Water temp · °F',cell:r=>value(temp(r),1),cls:'measurement-value'},...batteryColumns];
- if(site().kind==='gauge')return [...common,{label:'Gauge height · ft',cell:r=>value(stage(r)),cls:'measurement-value'},{label:'Hourly discharge · cfs',cell:r=>value(flow(r)),cls:'measurement-value'},{label:'Daily mean · cfs',cell:r=>value(metrics.daily.convert(r)),cls:'measurement-value'}];
+ if(site().kind==='gauge')return [...common,{label:'Gauge height · ft',cell:r=>value(stage(r)),cls:'measurement-value'},{label:'Hourly discharge · cfs',cell:r=>value(flow(r)),cls:'measurement-value'},...(state.node===CVIC_NODE?[{label:'Local corrected Q · cfs',cell:r=>value(cvicCorrected(r)),cls:'measurement-value'}]:[]),{label:'Daily mean · cfs',cell:r=>value(metrics.daily.convert(r)),cls:'measurement-value'}];
  if(moab())return [...common,{label:'HOBO air temp · °F',cell:r=>value(hoboMoabTemp(r),1),cls:'measurement-value'},{label:'AHT temp · °F',cell:r=>value(ahtTemp(r),1),cls:'measurement-value'},...airMetrics.map(key=>({label:metrics[key].label+' · '+metrics[key].unit,cell:r=>value(metrics[key].convert(r),metrics[key].decimals),cls:'measurement-value'})),...batteryColumns];
  if(state.node===1695962694)return [
   ...common,
@@ -755,6 +828,7 @@ $('export').addEventListener('click',()=>{
  const groundwater=site().kind==='groundwater',mxOnly=site().mxOnly===true,radioOnly=site().radioOnly===true;
  const headers=site().replacement?['observed_at_UTC','observed_at_Mountain_Time','station','source_node_id','installation','sensor','distance_ft','calibrated_stage_ft','discharge_cfs','rating_version','rating_status','water_temperature_F','battery_percent','battery_voltage_v']:site().kind==='gauge'?['observed_at_UTC','observed_at_Mountain_Time','station','source','series','value','unit']:radioOnly?['observed_at_UTC','observed_at_Mountain_Time','station','sensor','battery_percent','battery_voltage_v','mesh_hops','last_relay','receiving_gateway','rssi_dbm','snr_db','transmission_source']:groundwater?['observed_at_UTC','observed_at_Mountain_Time','station','sensor','sensor_depth_below_top_of_casing_ft','water_above_logger_ft','water_surface_elevation_ft','water_temperature_F','battery_percent','battery_voltage_v','mesh_hops','last_relay','receiving_gateway','rssi_dbm','snr_db','transmission_source']:mxOnly?['observed_at_UTC','observed_at_Mountain_Time','station','sensor','stage_ft','water_temperature_F','battery_percent','battery_voltage_v','mesh_hops','last_relay','receiving_gateway','rssi_dbm','snr_db','transmission_source']:['observed_at_UTC','observed_at_Mountain_Time','station','sensor','stage_ft','ultrasonic_stage_ft','hobo_stage_ft','estimated_discharge_cfs','rating_status',['relay','air'].includes(site().kind)?'air_temperature_F':'water_temperature_F','battery_percent','battery_voltage_v','mesh_hops','last_relay','receiving_gateway','rssi_dbm','snr_db','transmission_source'];
  const rows=site().replacement?state.readings.map(r=>[r.observed_at,date(r.observed_at),site().name,'!'+sourceNode(r).toString(16),oldCottonwood(r)?'original':'replacement',sensorLabel(r),rawDistance(r),stage(r),flow(r),r.rating_curve_version??'',r.discharge_rating_status||'',temp(r),battery(r),batteryVoltage(r)]):site().kind==='gauge'?state.readings.map(r=>[r.observed_at,date(r.observed_at),site().name,'Utah DWRi HydroServer / '+site().stateGaugeId,r.telemetry_type,stage(r)??flow(r)??metrics.daily.convert(r),r.telemetry_type==='state_gauge_stage'?'ft':'cfs']):radioOnly?state.readings.map(r=>[r.observed_at,date(r.observed_at),site().name,r.telemetry_type,battery(r),batteryVoltage(r),routeHops(r),routeHasData(r)?routeRelay(r):'',routeHasData(r)?routeGateway(r):'',n(radio(r).rssi),n(radio(r).snr),transmissionLabel(r)]):groundwater?state.readings.map(r=>[r.observed_at,date(r.observed_at),site().name,r.telemetry_type,mathesonSensorDepth(r),stage(r),mathesonElevation(r),temp(r),battery(r),batteryVoltage(r),routeHops(r),routeHasData(r)?routeRelay(r):'',routeHasData(r)?routeGateway(r):'',n(radio(r).rssi),n(radio(r).snr),transmissionLabel(r)||'']):mxOnly?state.readings.map(r=>[r.observed_at,date(r.observed_at),site().name,r.telemetry_type,r.telemetry_type==='mx2001'?stage(r):null,r.telemetry_type==='mx2001'?temp(r):null,battery(r),batteryVoltage(r),routeHops(r),routeHasData(r)?routeRelay(r):'',routeHasData(r)?routeGateway(r):'',n(radio(r).rssi),n(radio(r).snr),transmissionLabel(r)||'']):state.readings.map(r=>[r.observed_at,date(r.observed_at),site().name,r.telemetry_type,stage(r),r.telemetry_type==='water_distance'?stage(r):null,r.telemetry_type==='mx2001'?stage(r):null,flow(r),flow(r)!==null?(r.discharge_rating_status||''):'',temp(r),battery(r),batteryVoltage(r),routeHops(r),routeHasData(r)?routeRelay(r):'',routeHasData(r)?routeGateway(r):'',n(radio(r).rssi),n(radio(r).snr),transmissionLabel(r)||'']);
+ if(state.node===CVIC_NODE){headers.push('local_corrected_discharge_cfs','local_rating_version');rows.forEach((row,i)=>{const q=cvicCorrected(state.readings[i]);row.push(q,q===null?'':CVIC_RATING_VERSION);});}
  if(site().kind==='distance'){headers[4]='sensor_distance_ft';state.readings.forEach((r,i)=>{rows[i][4]=rawDistance(r);});}
  if(moab()){const idx=headers.indexOf('air_temperature_F');if(idx>=0){headers[idx]='hobo_air_temperature_F';rows.forEach((row,i)=>{row[idx]=hoboMoabTemp(state.readings[i])})}headers.push('aht_temperature_F','relative_humidity_percent','pm1_ug_m3','pm25_ug_m3','pm10_ug_m3');rows.forEach((row,i)=>{const r=state.readings[i];row.push(ahtTemp(r),...airMetrics.map(key=>metrics[key].convert(r)));});}
  if(phStation(state.node)){headers.push('ph','mx2501_water_temperature_F','electrode_mv');rows.forEach((row,i)=>{const r=state.readings[i];row.push(r.telemetry_type==='mx2501'?ph(r):null,phTemperature(r),phElectrode(r));});}
