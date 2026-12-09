@@ -763,7 +763,7 @@ $('export').addEventListener('click',()=>{
 
 /* Owner access comes from the unified System Administration login cookie.
    The server enforces privacy for all telemetry and history endpoints. */
-const PS_STATIONS=[1222051909,463824004,2650172798,4241345683,3044869407,3943979587,1683604927,1439303287,1695962694,1577197109];
+const PS_STATIONS=[2425602407,1222051909,463824004,2650172798,4241345683,3044869407,3943979587,1683604927,1439303287,1695962694,1577197109];
 function syncOwnerStations(unlocked,stations=[]){
  ownerUnlocked=unlocked;
  const select=$('stationSelect');
