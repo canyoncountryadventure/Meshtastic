@@ -1110,6 +1110,18 @@ document.querySelectorAll('[data-castle-hub-hours]').forEach(b=>b.addEventListen
 
 /* Watershed Analytics — no writes, requests use existing authorization-filtered endpoints. */
 const waMetrics={...compareMetrics,hoboStage:{label:'HOBO MX2001 stage',unit:'ft',dec:2,gap:3,method:'Pressure-based MX2001 stage; local datum.'},ultrasonicStage:{label:'Ultrasonic calibrated stage',unit:'ft',dec:2,gap:3,method:'Valid calibrated ultrasonic stage only, not raw distance; local datum.'},gaugeHeight:{label:'Published gauge height',unit:'ft',dec:2,gap:3,method:'State-published height; local gauge datum.'},environmentTemp:{label:'Environmental temperature',unit:'°F',dec:1,gap:4,method:'Environmental telemetry only; exposure or medium may be unverified.'},battery:{label:'Radio battery',unit:'%',dec:0,gap:4,method:'Device battery percentage only; reported percentage is not measured capacity.'},distance:{label:'Raw sensor distance',unit:'ft',dec:2,gap:3,method:'Valid uncalibrated or calibrated sensor-to-target distance; not interchangeable with water stage.'},groundTemp:{label:'Groundwater temperature',unit:'°F',dec:1,gap:4,method:'Groundwater logger temperatures; keep TROLL and MX2001 installations separate.'}};
+Object.assign(waMetrics,{
+ batteryVoltage:{label:'Radio battery voltage',unit:'V',dec:3,gap:4,method:'Device telemetry voltage; not logger battery voltage.'},
+ mx2501Temp:{label:'Water temperature · MX2501',unit:'°F',dec:1,gap:3,method:'Temperature from the pH logger; separate from MX2001.'},
+ electrode:{label:'Electrode potential · MX2501',unit:'mV',dec:1,gap:3,method:'Measured pH electrode potential.'},
+ groundElevation:{label:'Groundwater surface elevation',unit:'ft',dec:2,gap:4,method:'Elevation calculated using the documented U18 casing and instrument depths; reference datum not independently verified.'},
+ groundDepth:{label:'Depth to groundwater',unit:'ft',dec:2,gap:4,method:'Depth below U18 top of casing using the installed logger depth.'},
+ aht:{label:'Wired air temperature · AHT20',unit:'°F',dec:1,gap:4,method:'Wired AHT20 observations, retaining the existing correction where marked.'},
+ humidity:{label:'Relative humidity',unit:'%',dec:1,gap:4,method:'Wired AHT20 relative humidity.'},
+ pm1:{label:'PM1',unit:'µg/m³',dec:0,gap:4,method:'PMS5003 atmospheric particle mass concentration.'},
+ pm25:{label:'PM2.5',unit:'µg/m³',dec:0,gap:4,method:'PMS5003 atmospheric particle mass concentration.'},
+ pm10:{label:'PM10',unit:'µg/m³',dec:0,gap:4,method:'PMS5003 atmospheric particle mass concentration.'}
+});
 const waState={open:false,token:0,replayTimer:null,cache:new Map(),replay:null,range:null};
 const waEl=compareEl,waSvg=compareSvg;
 const waFmt=(v,d=2)=>Number.isFinite(v)?Number(v).toFixed(d):'—';
@@ -1117,10 +1129,25 @@ const waDay=t=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{time
 const waHour=t=>Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/Denver',hour:'2-digit',hourCycle:'h23'}).format(new Date(t)));
 const waDateFmt=t=>Number.isFinite(t)?new Date(t).toLocaleString('en-US',{timeZone:'America/Denver',year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}):'—';
 function waStations(){
- const a=[...Array.from($('stationSelect').options).filter(o=>o.value!=='castle').map(o=>({id:Number(o.value),name:o.textContent.trim()})),...castleHubStations.map(s=>({id:s.id,name:s.name}))];
- return [...new Map(a.filter(s=>SITES[s.id]).map(s=>[s.id,s])).values()];
+ // Include every creek hub, independently of the active detail page; private nodes
+ // are contributed only by the authenticated station selector.
+ const groups=typeof creekHubGroups==='undefined'?castleHubStations:Object.values(creekHubGroups).flatMap(g=>g.stations);
+ const a=[...Array.from($('stationSelect').options).filter(o=>o.value!=='castle').map(o=>({id:Number(o.value),name:o.textContent.trim()})),...groups.map(s=>({id:s.id,name:s.name}))];
+ return [...new Map(a.filter(s=>SITES[s.id]&&(!PS_STATIONS.includes(s.id)||ownerUnlocked)&&s.id!==1695962694).map(s=>[s.id,s])).values()];
 }
-function waEligible(id,m){const s=SITES[id];if(!s)return false;if(m==='hoboStage')return s.kind==='creek';if(m==='ultrasonicStage')return (s.kind==='creek'&&!s.mxOnly)||s.kind==='distance';if(m==='gaugeHeight')return s.kind==='gauge';if(m==='environmentTemp')return s.kind!=='gauge'&&!s.radioOnly;if(m==='battery')return s.kind!=='gauge';if(m==='distance')return s.kind==='distance'||s.kind==='creek'&&!s.mxOnly;if(m==='groundTemp')return s.kind==='groundwater';return compareEligible(id,m);}
+function waEligible(id,m){
+ const s=SITES[id];if(!s)return false;
+ if(['battery','batteryVoltage'].includes(m))return s.kind!=='gauge'&&(id!==2740603892||ownerUnlocked);
+ if(s.kind==='gauge')return ['flow','daily','stageChange','gaugeHeight'].includes(m);
+ if(m==='hoboStage')return s.kind==='creek';
+ if(m==='ultrasonicStage'||m==='floodStage')return [1949224949,1668198402].includes(id);
+ if(m==='distance')return s.kind==='distance'||[1949224949,1668198402].includes(id);
+ if(['groundTemp','groundElevation','groundDepth'].includes(m))return s.kind==='groundwater';
+ if(['ph','mx2501Temp','electrode'].includes(m))return phStation(id);
+ if(['aht','humidity','pm1','pm25','pm10'].includes(m))return id===2740603892;
+ if(m==='environmentTemp')return !s.radioOnly&&s.kind!=='distance'&&s.kind!=='groundwater';
+ return compareEligible(id,m);
+}
 function waOptions(el,items,preferred){const before=preferred??el.value;el.replaceChildren();for(const [v,t] of items){const o=waEl('option','',t);o.value=String(v);el.append(o);}if(items.some(([v])=>String(v)===String(before)))el.value=String(before);}
 function waRefreshOptions(reset=false){
  const list=waStations(),current=Number($('waStation').value);
@@ -1170,11 +1197,16 @@ async function waFetch(id,h){
 }
 function waSeries(id,m,data,h){
  const {start,end}=waBounds(h),name=waStations().find(s=>s.id===id)?.name||SITES[id].name,base={id,name,color:'#24599a',data};
- if(!['battery','distance','groundTemp','hoboStage','ultrasonicStage','gaugeHeight','environmentTemp'].includes(m))return compareSeries(base,m,start,end).map(s=>({...s,label:s.name+' · '+s.source+(s.rating&&s.rating!=='published'?' · rating '+s.rating:'')}));
+ if(!['battery','batteryVoltage','distance','groundTemp','groundElevation','groundDepth','hoboStage','ultrasonicStage','floodStage','gaugeHeight','environmentTemp','mx2501Temp','electrode','aht','humidity','pm1','pm25','pm10'].includes(m))return compareSeries(base,m,start,end).map(s=>({...s,label:s.name+' · '+s.source+(s.rating&&s.rating!=='published'?' · rating '+s.rating:'')}));
  const groups=new Map();for(const r of data.readings||[]){if(Number(r.node_num)!==id)continue;const x=Date.parse(r.observed_at);if(!Number.isFinite(x)||x<start||x>end)continue;let v=null,source='';
  if(m==='battery'){v=battery(r);source='Device battery';}
+ if(m==='batteryVoltage'){v=batteryVoltage(r);source='Device battery voltage';}
+ if(m==='mx2501Temp'){v=phTemperature(r);source='HOBO MX2501';}
+ if(m==='electrode'){v=phElectrode(r);source='HOBO MX2501';}
+ if(['groundElevation','groundDepth'].includes(m)&&['rugged_troll','mx2001'].includes(r.telemetry_type)){v=m==='groundElevation'?mathesonElevation(r):mathesonDepth(r);source=r.telemetry_type==='rugged_troll'?'Rugged TROLL 100':'HOBO MX2001';}
+ if(['aht','humidity','pm1','pm25','pm10'].includes(m)&&wired(r)){v=metrics[m].convert(r);source=m==='aht'||m==='humidity'?'AHT20':'PMS5003';}
  if(m==='hoboStage'&&r.telemetry_type==='mx2001'){v=stage(r);source=r.station_epoch==='historical'?'Original HOBO MX2001 stage':'HOBO MX2001 stage';}
- if(m==='ultrasonicStage'&&r.telemetry_type==='water_distance'&&(r.metrics?.stage_calibrated===true||r.metrics?.stage_calibrated===1)&&(r.metrics?.distance_valid===true||r.metrics?.distance_valid===1)){v=stage(r);source=r.station_epoch==='historical'?'Original calibrated ultrasonic stage':'Calibrated ultrasonic stage';}
+ if((m==='ultrasonicStage'||m==='floodStage')&&r.telemetry_type==='water_distance'&&(r.metrics?.stage_calibrated===true||r.metrics?.stage_calibrated===1)&&(r.metrics?.distance_valid===true||r.metrics?.distance_valid===1)){v=stage(r);source=r.station_epoch==='historical'?'Original calibrated ultrasonic stage':'Calibrated ultrasonic stage';}
  if(m==='gaugeHeight'&&r.telemetry_type==='state_gauge_stage'){v=stage(r);source='Published gauge height';}
  if(m==='environmentTemp'&&r.telemetry_type==='environment'){v=temp(r);source=r.metrics?.logger_model?'Environmental · '+r.metrics.logger_model:'Environmental temperature · medium unverified';}
  if(m==='distance'){v=rawDistance(r);source=r.station_epoch==='historical'?'Original ultrasonic':'Ultrasonic';}
