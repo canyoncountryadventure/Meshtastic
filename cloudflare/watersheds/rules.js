@@ -30,7 +30,7 @@ export function validateRule(body){
 
 // Public dashboard links are used only for stations and measurements available on the public site.
 export function publicAlertAllowed(rule){
- const id=Number(rule.node_num),publicIds=[1668198402,647393146,4294967296,4294967297,1252758033,1949224949,2004386937,2740603892,2425602407];
+ const id=Number(rule.node_num),publicIds=[1668198402,647393146,4294967296,4294967297,1252758033,1949224949,2004386937,2740603892];
  const publicMoab=['offline_hours','temperature_c','aht_temperature_c','relative_humidity','pm1_ug_m3','pm25_ug_m3','pm10_ug_m3','pm1_band','pm25_band','pm10_band','particles_03_per_01l','particles_05_per_01l','particles_10_per_01l','particles_25_per_01l','particles_50_per_01l','particles_100_per_01l'];
  const publicMill=['offline_hours','discharge_cfs','water_level_ft','mx2001_stage_ft','temperature_c','mx2001_temperature_c','battery_percent','voltage','channel_utilization','air_util_tx','uptime_seconds','rssi','snr','hops_away'];
  return publicIds.includes(id)&&(id!==2740603892||publicMoab.includes(rule.parameter))&&(id!==1252758033||publicMill.includes(rule.parameter));
