@@ -100,7 +100,7 @@ export async function readData(db,hours=168,includePrivate=false,node=null,dypDb
  const main=await stations(db,includePrivate,true),list=dypDb?[...main,...DYP_STATIONS.filter(s=>s.node_num!==1668198402&&(includePrivate||!privateStation(s.node_num))),STATE_GAUGE_STATION,DAYSTAR_STATION]:main,ids=main.map(s=>s.node_num);
  if(node!==null&&!list.some(s=>s.node_num===node))throw new ApiError(privateStation(node)?'Private station login required':'Station unavailable',privateStation(node)?403:404);
  if(!ids.length)return {stations:[],readings:[],latest:[],recent:[],sensor_events:[],rating_measurements:[],cc01_polling:null,sample_interval_hours:null};
- const mergedCottonwood=includePrivate&&node===1668198402;
+ const mergedCottonwood=node===1668198402;
  const historyIds=node===null?ids:mergedCottonwood?[1668198402,1695962694]:[node],bucket=analyticsRange||mergedCottonwood?0:hours>=8760?86400:hours>=2160?21600:hours>=1440?7200:0;
  const cutoff=analyticsRange?analyticsRange.start:new Date(Date.now()-Math.min(hours,1000000)*3600000).toISOString();
  const fields='o.source_id AS id,o.node_num,s.station_name,o.observed_at,o.received_at,o.telemetry_type,o.temperature_c,o.metrics,o.radio';
@@ -118,14 +118,15 @@ export async function readData(db,hours=168,includePrivate=false,node=null,dypDb
   all(db,"SELECT * FROM cc01_sensor_events WHERE node_num=1695962694 ORDER BY received_at DESC,id DESC LIMIT 100"),
   first(db,'SELECT water_enabled,hobo_enabled,applied_water_enabled,applied_hobo_enabled,applied_at FROM cc01_gateway_control WHERE id=1'),
   all(db,`SELECT * FROM archived_rating_points WHERE node_num IN (${placeholders(ids)}) AND node_num<>1683604927 ORDER BY node_num,stage_ft`,...ids),
-  includePrivate?dypFeed(dypDb,node,cutoff,bucket,analyticsRange?.end||null):Promise.resolve({history:[],latest:[],recent:[]}),
+  includePrivate?dypFeed(dypDb,node,cutoff,bucket,analyticsRange?.end||null):(node===null||node===1668198402)?dypFeed(dypDb,1668198402,cutoff,bucket,analyticsRange?.end||null):Promise.resolve({history:[],latest:[],recent:[]}),
   stateGaugeFeed(dypDb,node,cutoff,bucket),
   includePrivate?all(db,"SELECT * FROM creek_rating_points WHERE node_num=1695962694 AND observed_discharge_cfs IS NOT NULL ORDER BY measurement_time"):Promise.resolve([])
  ]);
  if(analyticsRange&&history.length>25000)throw new ApiError('Too many observations for one range; use shorter dates',413);
  const curves=list.filter(s=>s.rating_curve?.active===true).map(s=>({...s.rating_curve,node_num:s.node_num}));
+ if(mergedCottonwood&&!includePrivate){const old=await first(db,'SELECT rating_curve FROM creek_stations WHERE node_num=1695962694');const curve=old?.rating_curve?parse(old.rating_curve):null;if(curve?.active===true)curves.push({...curve,node_num:1695962694});}
  const rate=rows=>rateReadings(rows.map(decodeReading).filter(r=>currentStationReading(r)&&(Number(r.node_num)!==CASTLE_VALLEY_3||Date.parse(r.observed_at)>=Date.parse(CASTLE_VALLEY_3_PUBLIC_AT))),curves).map(correctMoabWiredTemperature).map(r=>STATION_LABELS.has(Number(r.node_num))?{...r,station_name:STATION_LABELS.get(Number(r.node_num))}:r).map(r=>!includePrivate&&publicAirStation(r.node_num)?publicAirReading(r):r);
- const cottonwoodHistory=r=>includePrivate&&(node===null||mergedCottonwood)&&[1695962694,1668198402].includes(Number(r.node_num))?{...r,source_node_num:Number(r.node_num),station_name:'South Cottonwood',node_num:1668198402,station_epoch:Number(r.node_num)===1695962694?'historical':'replacement'}:r;
+ const cottonwoodHistory=r=>(mergedCottonwood||(includePrivate&&node===null))&&[1695962694,1668198402].includes(Number(r.node_num))?{...r,source_node_num:Number(r.node_num),station_name:'South Cottonwood',node_num:1668198402,station_epoch:Number(r.node_num)===1695962694?'historical':'replacement'}:r;
  const seen=new Set(),sensor_events=events.filter(e=>{if(seen.has(e.sensor))return false;seen.add(e.sensor);return true;});
  const cc01_polling=controls?Object.fromEntries(Object.entries(controls).map(([k,v])=>[k,k.endsWith('_enabled')&&v!==null?Boolean(v):v])):null;
  return {stations:list.map(s=>({...s,rating_curve:s.rating_curve?.active===true?s.rating_curve:null})),readings:[...rate(history),...rateReadings(dyp.history,curves),...gauge.history].map(cottonwoodHistory).sort((a,b)=>b.observed_at.localeCompare(a.observed_at)),latest:[...rate(latest),...rateReadings(dyp.latest,curves),...gauge.latest],recent:[...rate(recent),...rateReadings(dyp.recent,curves),...gauge.recent],
