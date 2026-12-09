@@ -452,7 +452,11 @@ function renderInstrumentIdentity(station){
  dl.insertAdjacentElement('afterend',caption);
 }
 function renderConditions(){
- const gauge=site().kind==='gauge',replacement=site().replacement===true;
+ const gauge=site().kind==='gauge',replacement=site().replacement===true, replacementRated=replacement&&configuredRating()?.active===true;
+ const cardOrder=['hoboStageCard','stageCard','temperatureCard','replacementDistanceCard','batteryCard','flowCard'];
+ for(const card of $('readingCards').children){const rank=cardOrder.indexOf(card.id);card.style.order=replacement?String(rank<0?cardOrder.length:rank):'';}
+ $('hoboStageCard').querySelector('.reading-foot').textContent=replacement?'0.43 ft is equivalent to 5 cfs · field reference':'Independent pressure-based stage · HOBO MX2001';
+ if(replacement&&!replacementRated&&state.metric==='flow')state.metric='ultrasonicStage';
  if($('replacementDistanceCard'))$('replacementDistanceCard').hidden=!replacement;
  if($('gaugeDailyCard'))$('gaugeDailyCard').hidden=!gauge;
  metrics.flow.label=gauge?'Published discharge':'Estimated discharge';
@@ -509,11 +513,11 @@ function renderConditions(){
  if(replacement){
   const d=latest('water_distance',rawDistance),s=latest('water_distance',stage),f=latest('water_distance',flow);
   $('replacementDistance').textContent=displayStage(d?rawDistance(d):null);$('replacementDistanceTime').textContent=d?'Observed '+date(d.observed_at):'No post-reassignment distance observation';
-  $('stageLabel').textContent='Calibrated stage';$('stage').textContent=displayStage(s?stage(s):null);$('stageTime').textContent=s?'Observed '+date(s.observed_at):'New stage datum not calibrated';$('stageSource').textContent='DYP-A08 · calibrated water level only';
-  $('flowLabel').textContent='Discharge';$('flow').textContent=value(f?flow(f):null);$('flowTime').textContent=f?'Observed '+date(f.observed_at):'Awaiting new stage–discharge rating';$('ratingNote').textContent='Replacement rating starts empty; historical rating is not applied.';
-  $('hoboStageCard').hidden=false;$('temperatureCard').hidden=false;$('temperatureLabel').textContent='HOBO MX2001 water temperature';
+  $('stageLabel').textContent='Calibrated stage (Flash Flood Sensor)';$('stage').textContent=displayStage(s?stage(s):null);$('stageTime').textContent=s?'Observed '+date(s.observed_at):'New stage datum not calibrated';$('stageSource').textContent='DYP-A08 · calibrated water level only';
+  $('flowLabel').textContent='Discharge';$('flow').textContent=value(f?flow(f):null);$('flowTime').textContent=f?'Observed '+date(f.observed_at):'Awaiting new stage–discharge rating';$('ratingNote').textContent=replacementRated?'Replacement stage–discharge rating; historical rating is not applied.':'Replacement rating starts empty; historical rating is not applied.';
+  $('hoboStageCard').hidden=false;$('hoboStageCard').querySelector('.eyebrow').textContent='Creek Stage';$('temperatureCard').hidden=false;$('temperatureLabel').textContent='HOBO MX2001 water temperature';$('flowCard').hidden=!replacementRated;
   const ultrasonicTab=document.querySelector('[data-metric="ultrasonicStage"]');if(ultrasonicTab)ultrasonicTab.parentElement.prepend(ultrasonicTab);
-  document.querySelectorAll('[data-metric]').forEach(b=>{b.hidden=!['flow','distance','battery','temp','hoboStage','ultrasonicStage'].includes(b.dataset.metric);b.setAttribute('aria-pressed',String(b.dataset.metric===state.metric));if(b.dataset.metric==='temp')b.textContent='MX2001 water temperature';});
+  document.querySelectorAll('[data-metric]').forEach(b=>{b.hidden=!['flow','distance','battery','temp','hoboStage','ultrasonicStage'].includes(b.dataset.metric)||(b.dataset.metric==='flow'&&!replacementRated);b.setAttribute('aria-pressed',String(b.dataset.metric===state.metric));if(b.dataset.metric==='temp')b.textContent='MX2001 water temperature';});
   $('instrumentation').innerHTML='<h3>Replacement station</h3><dl><dt>Radio</dt><dd>RAK4631 !636eb002, DYP-A08 ultrasonic and HOBO MX2001 stage / water temperature. Current logger readings shown only when received.</dd><dt>Datum and rating</dt><dd>New calibration required. Raw distance is not stage. No discharge until a new rating is established.</dd><dt>Original record</dt><dd>Original and replacement measurements are combined here. The old datum and rating apply only to the original record. Historical data are labeled by instrument and source node; no line joins the two installations.</dd></dl>';
  }
  if(state.node===1695962694){$('observationStatus').textContent='Historical archive · flood-damaged radio retired';$('instrumentation').insertAdjacentHTML('beforeend','<p>Original instrument and rating only. For the replacement, choose South Cottonwood.</p>');}
