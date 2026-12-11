@@ -559,7 +559,7 @@ function clientStats(clientId){
 }
 function renderWorkspaceNav(){
  const nav=$('#workspace-nav');nav.replaceChildren();
- for(const c of visibleWorkspaces()){const b=el('button','',c.name==='Fishlake NF'?'Fishlake':c.name);b.type='button';b.dataset.view=clientRoute(c.id);nav.append(b)}
+ for(const c of visibleWorkspaces()){const b=el('button','',c.name==='Fishlake NF'?'Fishlake':c.name);b.type='button';b.dataset.view=c.name==='Fishlake NF'?'fishlake':clientRoute(c.id);nav.append(b)}
  document.querySelectorAll('[data-owner]').forEach(b=>b.hidden=me?.role!=='admin');markWorkspaceNav()
 }
 function markWorkspaceNav(){
@@ -712,6 +712,7 @@ function brandedWorkspaceRoute(){
 }
 function showView(route){
  if(!me||!initialized)return;
+ if(route==='fishlake'&&visibleWorkspaces().some(c=>c.name==='Fishlake NF')){location.replace('https://fishlake.canyoncountryecological.com/');return;}
  if(route==='mesh')route='watersheds';
  let view=route,client=null;
  const parts=String(route||'home').split('/');
@@ -722,8 +723,8 @@ function showView(route){
  }
  if(!['home','watersheds','mesh','lift','pumps','admin','setup','firmware','dm'].includes(view))view='home';
  if(['watersheds','mesh','admin','setup','firmware','dm'].includes(view)&&me.role!=='admin')view='home';
- // Fishlake pump monitoring has one canonical customer/owner view and data source.
- if(view==='pumps'&&client?.name==='Fishlake NF'){location.replace('https://fishlake.canyoncountryecological.com/#pumps');return;}
+ // All non-administrative Fishlake views use the canonical customer/owner workspace.
+ if(['lift','pumps'].includes(view)&&client?.name==='Fishlake NF'){location.replace('https://fishlake.canyoncountryecological.com/'+(view==='pumps'?'#pumps':'#alarms'));return;}
  const nextClient=client&&['lift','pumps'].includes(view)?client.id:null;
  if(activeClient!==nextClient){cvMode='stations';cvToken++;cvSelected=null;$('#site-filter').value='';$('#station-search').value='';$('#pump-station').value='';closeStationDetail()}
  activeClient=nextClient;currentView=view;
@@ -1931,7 +1932,7 @@ export default {
       }
       if(url.pathname==='/fishlake'&&request.method==='GET'){
         if(!fishlakeCanRead(actor,await fishlakeAssignment(env)))return fail('Forbidden',403);
-        return fishlakePage();
+        return Response.redirect('https://fishlake.canyoncountryecological.com/',302);
       }
       if (url.pathname==='/watershed-app'||url.pathname.startsWith('/watershed-app/')) return await watershedDashboard(request,env,actor);
       if (url.pathname.startsWith('/api/')) return await api(request, env, actor, url);
