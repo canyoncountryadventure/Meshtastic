@@ -2,6 +2,11 @@ import {GW,NODE,json,failure,rows,config,assignment,audit,canRead,sourceSnapshot
 const validEmail=v=>typeof v==='string'&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 export function validRelease(d){return /^fishlake-sentinel-gateway-[A-Za-z0-9._-]{1,32}$/.test(d.version||'')&&/^[0-9a-f]{64}$/.test(d.sha256||'')&&/^https:\/\/raw\.githubusercontent\.com\/canyoncountryadventure\/firmware\/[0-9a-f]{40}\/downloads\/Fishlake-Sentinel-Gateway-v1\/Fishlake-Sentinel-Gateway-v1\.bin$/.test(d.url||'');}
 async function fishlakeEmailReady(env){try{return !!(await env.FISHLAKE_MAIL?.status())?.ready}catch{return false;}}
+async function savePreference(env,a,email,mask){
+ const now=new Date().toISOString();
+ await env.FISHLAKE_DB.prepare("INSERT INTO fishlake_email_subscribers(client_id,email,active,created_at,updated_at,active_since,alert_mask) VALUES(?,?,?,?,?,?,?) ON CONFLICT(client_id,email) DO UPDATE SET active=excluded.active,alert_mask=excluded.alert_mask,updated_at=excluded.updated_at,active_since=CASE WHEN fishlake_email_subscribers.alert_mask<>excluded.alert_mask OR fishlake_email_subscribers.active<>excluded.active THEN excluded.active_since ELSE fishlake_email_subscribers.active_since END").bind(a.client_id,email,Number(mask!==0),now,now,now,mask).run();
+}
+const validMask=m=>Number.isInteger(m)&&m>=0&&m<=15;
 export async function fishlakeApi(request,env,actor){
  const url=new URL(request.url),path=url.pathname,method=request.method;
  const a=await assignment(env);if(!canRead(actor,a))return failure('Forbidden',403);
@@ -15,10 +20,10 @@ export async function fishlakeApi(request,env,actor){
   ]);
   const data={actor:{role:actor.role,email:actor.email},station:{id:a.station_id,name:a.station_name,node:NODE},gateway:GW,health:h?{received_at:h.received_at,...JSON.parse(h.body)}:null,events:events.map(e=>({...e,payload:JSON.parse(e.payload)})),alerts,pumps:pumps.map(p=>({...p,pumps:JSON.parse(p.pump_telemetry)})),offline_minutes:a.offline_minutes,gateway_offline_minutes:a.gateway_offline_minutes};
   data.current_auto=sourceSnapshots(data.events,true).current;
-  const own=await env.FISHLAKE_DB.prepare('SELECT active FROM fishlake_email_subscribers WHERE client_id=? AND email=? COLLATE NOCASE').bind(a.client_id,actor.email||'').first();
-  data.subscription={active:!!own?.active,notifications_enabled:!!a.notifications_enabled};
+  const own=await env.FISHLAKE_DB.prepare('SELECT active,alert_mask FROM fishlake_email_subscribers WHERE client_id=? AND email=? COLLATE NOCASE').bind(a.client_id,actor.email||'').first();
+  data.subscription={active:!!own?.active&&!!own?.alert_mask,mask:own?.active?own.alert_mask:0,notifications_enabled:!!a.notifications_enabled,station_offline_email:!!a.station_offline_email,gateway_offline_email:!!a.gateway_offline_email};
   if(actor.role==='admin')Object.assign(data,{config:c,operations:a,credential_ready:!!env.FISHLAKE_GATEWAY_KEY,email_ready:await fishlakeEmailReady(env),releases:await rows(env.FISHLAKE_DB,'SELECT * FROM fishlake_releases ORDER BY created_at DESC LIMIT 30'),actions:await rows(env.FISHLAKE_DB,'SELECT * FROM fishlake_actions ORDER BY created_at DESC,rowid DESC LIMIT 30')});
-  if(actor.role==='admin'){data.subscribers=await rows(env.FISHLAKE_DB,'SELECT email,active,created_at,updated_at,active_since FROM fishlake_email_subscribers WHERE client_id=? ORDER BY active DESC,email',a.client_id);data.subscriber_deliveries=await rows(env.FISHLAKE_DB,'SELECT d.email,d.phase,d.created_at,d.sent_at,d.error,d.attempts,d.cancelled_at,f.kind FROM fishlake_subscriber_deliveries d JOIN fishlake_alerts f ON f.id=d.alert_id WHERE d.client_id=? ORDER BY d.created_at DESC,d.id DESC LIMIT 100',a.client_id);try{data.sender_status=await env.FISHLAKE_MAIL?.status();}catch{data.sender_status=null;}}
+  if(actor.role==='admin'){data.subscribers=await rows(env.FISHLAKE_DB,'SELECT email,active,alert_mask,created_at,updated_at,active_since FROM fishlake_email_subscribers WHERE client_id=? ORDER BY active DESC,email',a.client_id);data.subscriber_deliveries=await rows(env.FISHLAKE_DB,'SELECT d.email,d.phase,d.created_at,d.sent_at,d.error,d.attempts,d.cancelled_at,f.kind FROM fishlake_subscriber_deliveries d JOIN fishlake_alerts f ON f.id=d.alert_id WHERE d.client_id=? ORDER BY d.created_at DESC,d.id DESC LIMIT 100',a.client_id);try{data.sender_status=await env.FISHLAKE_MAIL?.status();}catch{data.sender_status=null;}}
   return json(data);
  }
 
@@ -38,10 +43,9 @@ export async function fishlakeApi(request,env,actor){
   if(!request.headers.get('content-type')?.startsWith('application/json'))return failure('Expected JSON');
   const body=await request.text();if(body.length>1024)return failure('Request too large',413);
   let d;try{d=JSON.parse(body)}catch{return failure('Invalid JSON');}
-  if(!d||typeof d.active!=='boolean'||!validEmail(actor.email)||Object.keys(d).some(k=>!['active','expected_revision'].includes(k)))return failure('Invalid subscription');
-  const email=actor.email.trim().toLowerCase(),now=new Date().toISOString();
-  await env.FISHLAKE_DB.prepare("INSERT INTO fishlake_email_subscribers(client_id,email,active,created_at,updated_at,active_since) VALUES(?,?,?,?,?,?) ON CONFLICT(client_id,email) DO UPDATE SET active=excluded.active,updated_at=excluded.updated_at,active_since=CASE WHEN fishlake_email_subscribers.active=0 AND excluded.active=1 THEN excluded.active_since ELSE fishlake_email_subscribers.active_since END").bind(a.client_id,email,+d.active,now,now,now).run();
-  return json({ok:true,message:d.active?'Subscribed to future Fishlake alerts.':'Unsubscribed from Fishlake alerts.'});
+  if(!d||!validMask(d.mask)||!validEmail(actor.email)||Object.keys(d).some(k=>!['mask','expected_revision'].includes(k)))return failure('Select valid email preferences');
+  await savePreference(env,a,actor.email.trim().toLowerCase(),d.mask);
+  return json({ok:true,message:d.mask?'Email preferences saved.':'Unsubscribed from Fishlake alerts.'});
  }
  if(actor.role!=='admin')return failure('Administrator access required',403);
  if(method!=='POST')return failure('Not found',404);
@@ -51,11 +55,17 @@ export async function fishlakeApi(request,env,actor){
 
  if(path==='/api/fishlake/subscribers'){
   const email=typeof d.email==='string'?d.email.trim().toLowerCase():'';
-  if(!validEmail(email)||typeof d.active!=='boolean'||(d.active&&d.permission!==true))return failure('Enter a valid email and confirm permission before subscribing');
+  if(!validEmail(email)||!validMask(d.mask)||(d.mask!==0&&d.permission!==true))return failure('Enter a valid email, choose alerts and confirm permission');
+  await savePreference(env,a,email,d.mask);
+  await audit(env,actor.email,'subscription-updated',{email,mask:d.mask});
+  return json({ok:true,message:d.mask?'Subscriber preferences saved.':'Subscriber disabled.'});
+ }
+ if(path==='/api/fishlake/email-policy'){
+  if(typeof d.station_offline_email!=='boolean'||typeof d.gateway_offline_email!=='boolean')return failure('Invalid email policy');
   const now=new Date().toISOString();
-  await env.FISHLAKE_DB.prepare("INSERT INTO fishlake_email_subscribers(client_id,email,active,created_at,updated_at,active_since) VALUES(?,?,?,?,?,?) ON CONFLICT(client_id,email) DO UPDATE SET active=excluded.active,updated_at=excluded.updated_at,active_since=CASE WHEN fishlake_email_subscribers.active=0 AND excluded.active=1 THEN excluded.active_since ELSE fishlake_email_subscribers.active_since END").bind(a.client_id,email,+d.active,now,now,now).run();
-  await audit(env,actor.email,'subscription-updated',{email,active:d.active});
-  return json({ok:true,message:d.active?'Subscriber enabled.':'Subscriber disabled.'});
+  await env.FISHLAKE_DB.prepare("UPDATE fishlake_operations SET station_email_since=CASE WHEN station_offline_email=0 AND ?=1 THEN ? ELSE station_email_since END,gateway_email_since=CASE WHEN gateway_offline_email=0 AND ?=1 THEN ? ELSE gateway_email_since END,station_offline_email=?,gateway_offline_email=? WHERE gateway_id=?").bind(+d.station_offline_email,now,+d.gateway_offline_email,now,+d.station_offline_email,+d.gateway_offline_email,GW).run();
+  await audit(env,actor.email,'email-policy',{station_offline_email:d.station_offline_email,gateway_offline_email:d.gateway_offline_email});
+  return json({ok:true,message:'Offline email policy saved.'});
  }
  if(path==='/api/fishlake/test-email'){
   if(!(await fishlakeEmailReady(env)))return failure('Email provider unavailable',503);
