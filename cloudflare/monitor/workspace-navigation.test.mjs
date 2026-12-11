@@ -6,9 +6,9 @@ import vm from 'node:vm';
 const source=await readFile(new URL('./worker.js',import.meta.url),'utf8');
 const navigation=source.slice(source.indexOf('function brandedWorkspaceRoute(){'),source.indexOf('let dqRequest=0;'));
 function page(role='admin',hash='#mesh'){
- const nodes=new Map(),calls={watersheds:0,legacy:0,home:0};
+ const nodes=new Map(),calls={watersheds:0,legacy:0,home:0,navigations:[]};
  const element=selector=>{if(!nodes.has(selector))nodes.set(selector,{hidden:true,value:'',textContent:''});return nodes.get(selector);};
- const context={me:{role},initialized:true,activeClient:null,currentView:'home',state:{clients:[]},location:{hash},document:{body:{classList:{toggle(){}}}},$:element,
+ const context={me:{role},initialized:true,activeClient:null,currentView:'home',state:{clients:[]},location:{hash,assign(url){calls.navigations.push(url)}},document:{body:{classList:{toggle(){}}}},$:element,
   history:{replaceState(_state,_title,value){context.location.hash=value;}},
   watershedView:{enter(){calls.watersheds++;}},loadWatersheds(){},loadHome(){calls.home++;},loadMesh(){calls.legacy++;},markWorkspaceNav(){}};
  vm.createContext(context);vm.runInContext(navigation,context);
@@ -56,7 +56,17 @@ test('retired Castle Valley is excluded from navigation, overview cards, and old
  p.context.clientRoute=(id,tab='alarms')=>'client/'+id+'/'+tab;
  assert.equal(p.context.brandedWorkspaceRoute(),'client/fish/alarms');
  assert.match(source,/for\(const c of visibleWorkspaces\(\)\)\{const b=el\('button'/);
- assert.match(source,/for\(const c of visibleWorkspaces\(\)\)\{const st=clientStats/);
+ assert.match(source,/for\(const c of visibleWorkspaces\(\)\)\{/);
  assert.match(source,/visibleIds=new Set\(visibleWorkspaces\(\)/);
  assert.equal(p.context.state.clients.length,2);
+});
+
+test('Fishlake workspace and saved station links open the one live alarm page',()=>{
+ const p=page('client','#client/fish/alarms');
+ p.context.state.clients=[{id:'fish',name:'Fishlake NF'},{id:'other',name:'Other client'}];
+ p.open('client/fish/alarms');
+ p.open('client/fish/pumps');
+ assert.deepEqual(p.calls.navigations,['https://fishlake.canyoncountryecological.com/','https://fishlake.canyoncountryecological.com/#pumps']);
+ assert.equal(p.context.currentView,'home');
+ assert.doesNotMatch(source,/id="fishlake-operations-link"/);
 });

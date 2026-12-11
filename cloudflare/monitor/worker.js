@@ -245,7 +245,7 @@ button.workspace-card:hover{border-color:var(--aqua);box-shadow:0 2px 8px #18364
 <section class="fw-panel fw-wide"><div class="fw-head"><div><div class="mesh-eyebrow">RELEASE LIBRARY</div><h2>Available firmware</h2></div><span id="fw-release-count"></span></div><div id="fw-releases" class="fw-releases"></div><p class="fw-hint">Approving a GitHub release starts a real firmware installation at the gateway's next configuration poll. A previously installed version can be selected for manual recovery, but automatic rollback is not supported.</p></section>
 <section class="fw-panel fw-wide"><div class="fw-head"><div><div class="mesh-eyebrow">GATEWAY EVIDENCE</div><h2>Latest updates & audit trail</h2></div><span id="fw-updated"></span></div><div class="fw-grid"><div><h3>Cloudflare check-ins</h3><div id="fw-health"></div></div><div><h3>Administrative actions</h3><div id="fw-history"></div></div></div></section>
 </section><section id="lift-view" hidden>
-<div class="workspace-tools"><button type="button" data-view="home">← Overview</button><button type="button" id="client-lift-tab" aria-current="page">Stations</button><button type="button" id="client-pump-tab">Pump diagnostics</button><button type="button" id="cv-compare-tab" hidden>Compare stations</button><button type="button" id="cv-route-tab" hidden>Mesh routes</button></div><section class="hero"><div><div class="eyebrow">CLIENT · MONITORING</div><h1 id="client-title">Client workspace</h1><a id="fishlake-operations-link" href="https://fishlake.canyoncountryecological.com/" hidden>Open Fishlake Operations →</a><p class="lift-intro">Each station contains its assigned instruments, current readings and historical data.</p></div><button class="refresh" id="refresh">Refresh status</button></section>
+<div class="workspace-tools"><button type="button" data-view="home">← Overview</button><button type="button" id="client-lift-tab" aria-current="page">Stations</button><button type="button" id="client-pump-tab">Pump diagnostics</button><button type="button" id="cv-compare-tab" hidden>Compare stations</button><button type="button" id="cv-route-tab" hidden>Mesh routes</button></div><section class="hero"><div><div class="eyebrow">CLIENT · MONITORING</div><h1 id="client-title">Client workspace</h1><p class="lift-intro">Each station contains its assigned instruments, current readings and historical data.</p></div><button class="refresh" id="refresh">Refresh status</button></section>
 <div id="banner"></div><section class="stats"><div class="stat"><span>Stations</span><strong id="total">—</strong></div><div class="stat"><span>Normal</span><strong id="normal">—</strong></div><div class="stat" id="cv-alarm-stat"><span>Active alarms</span><strong id="alarms" style="color:var(--red)">—</strong></div><div class="stat"><span>Offline</span><strong id="offline" style="color:var(--amber)">—</strong></div></section>
 <section id="client-station-overview"><div class="sectionhead"><div><h2>Monitoring stations</h2><span id="updated"></span></div><div class="filters"><label><span class="sr-only">Search stations</span><input id="station-search" type="search" placeholder="Search stations" aria-label="Search stations"></label><select id="site-filter" hidden aria-hidden="true"><option value="">All stations</option></select></div></div><div class="grid" id="stations"></div></section>
 <section id="cv-analysis" hidden><div class="cv-panel"><div class="sectionhead"><h2 id="cv-title">Compare stations</h2><button class="workspace-button" type="button" id="cv-refresh">Refresh comparison</button></div><div id="cv-period-controls"><label>Time range <select id="cv-hours" aria-label="Comparison timeframe"><option value="6">6 hours</option><option value="12">12 hours</option><option value="24" selected>24 hours</option><option value="48">48 hours</option><option value="72">3 days</option><option value="168">7 days</option><option value="336">14 days</option><option value="720">30 days</option></select></label><p class="workspace-source">Choose variables from either station. Matching units share an axis; unlike units are separated.</p></div><div id="cv-choices"></div></div><div id="cv-results" aria-live="polite"></div></section><section id="history" class="history" aria-live="polite"><div class="history-head"><div><div class="eyebrow">Station details</div><h2 id="history-title">Recent readings</h2></div><div class="history-actions"><select id="history-range" hidden aria-label="History period"><option value="6">6 hours</option><option value="12">12 hours</option><option value="24" selected>24 hours</option><option value="48">48 hours</option><option value="72">3 days</option><option value="168">7 days</option><option value="336">14 days</option><option value="720">30 days</option></select><button type="button" id="detail-refresh">Refresh readings</button><button type="button" id="export-readings">Download CSV</button><button type="button" class="link" id="close-history">← Stations</button></div></div><div id="history-content"></div></section>
@@ -578,7 +578,13 @@ function updateHomeLift(){
   const values=[['Watershed stations',primary?primary.stations.length:'—']];
   grid.append(workspaceCard('Environmental monitoring','SE Utah Watersheds',primary?.public_only?'Public feed only · private summaries temporarily unavailable.':'Stream flow, water temperature, groundwater, water quality and station history.',()=>showView('watersheds'),values))
  }
- for(const c of visibleWorkspaces()){const st=clientStats(c.id);grid.append(workspaceCard('Client workspace',c.name==='Fishlake NF'?'Fishlake NF':c.name,st.awaiting?st.awaiting+' station(s) awaiting commissioning.':'Configured instruments, measurements, alerts and station history.',()=>showView(clientRoute(c.id)),[['Stations',st.stations],['Reporting',st.reporting],['Alarms',st.alerts,st.alerts?'workspace-alert':''],['Offline',st.offline,st.offline?'workspace-warn':'']]))}
+ for(const c of visibleWorkspaces()){
+  if(c.name==='Fishlake NF'){
+   grid.append(workspaceCard('Client workspace','Fishlake NF','Doctor Creek alarm, station history, gateway status and pump monitoring.',()=>showView(clientRoute(c.id))));
+   continue;
+  }
+  const st=clientStats(c.id);grid.append(workspaceCard('Client workspace',c.name,st.awaiting?st.awaiting+' station(s) awaiting commissioning.':'Configured instruments, measurements, alerts and station history.',()=>showView(clientRoute(c.id)),[['Stations',st.stations],['Reporting',st.reporting],['Alarms',st.alerts,st.alerts?'workspace-alert':''],['Offline',st.offline,st.offline?'workspace-warn':'']))
+ }
  if(me?.role==='admin')grid.append(workspaceCard('Owner only','Administrative','Notifications, firmware, auto DM, scheduled polls and client setup.',()=>showView('admin')));
  if(!grid.children.length)grid.append(el('div','empty','No client workspaces assigned.'));
  $('#home-checked').textContent='Checked '+new Date().toLocaleTimeString()
@@ -702,6 +708,12 @@ function brandedWorkspaceRoute(){
 }
 function showView(route){
  if(!me||!initialized)return;
+ const requested=String(route||'').split('/');
+ if(requested[0]==='client'&&requested.length===3&&['alarms','pumps'].includes(requested[2])&&
+    visibleWorkspaces().some(c=>c.id===requested[1]&&c.name==='Fishlake NF')){
+  location.assign('https://fishlake.canyoncountryecological.com/'+(requested[2]==='pumps'?'#pumps':''));
+  return;
+ }
  if(route==='mesh')route='watersheds';
  let view=route,client=null;
  const parts=String(route||'home').split('/');
@@ -725,7 +737,6 @@ function showView(route){
  if(view==='admin')loadQuality();
  if(view==='setup'){renderSetupTokens();loadMeshRemote()}
  if(view==='lift'||view==='pumps'){
-  $('#fishlake-operations-link').hidden=client.name!=='Fishlake NF';
   $('#client-title').textContent=client.name;$('#client-pump-tab').hidden=!pumpStations().length;
   $('#pump-client-title').textContent=client.name+' · PUMP DIAGNOSTICS';
   draw();refreshPumpSelect();if(view==='pumps')loadPumpDiagnostics()
