@@ -2,16 +2,16 @@
 CREATE TABLE IF NOT EXISTS fishlake_operations (
  gateway_id TEXT PRIMARY KEY CHECK(gateway_id='heltec-fishlake'),
  client_id TEXT NOT NULL REFERENCES clients(id), station_id TEXT NOT NULL REFERENCES stations(id),
- node_num INTEGER NOT NULL CHECK(node_num=1222051909), notifications_enabled INTEGER NOT NULL DEFAULT 0,
+ node_num INTEGER NOT NULL CHECK(node_num=3257761772), notifications_enabled INTEGER NOT NULL DEFAULT 0,
  recipient TEXT NOT NULL, offline_minutes INTEGER NOT NULL DEFAULT 15,
  gateway_offline_minutes INTEGER NOT NULL DEFAULT 15, force_poll_revision INTEGER NOT NULL DEFAULT 0, force_poll_requested_at TEXT
 );
 INSERT OR IGNORE INTO fishlake_operations(gateway_id,client_id,station_id,node_num,recipient)
- SELECT 'heltec-fishlake',c.id,s.id,1222051909,c.alert_email FROM clients c JOIN stations s ON s.client_id=c.id
+ SELECT 'heltec-fishlake',c.id,s.id,3257761772,c.alert_email FROM clients c JOIN stations s ON s.client_id=c.id
  WHERE c.name='Fishlake NF' AND s.name='Doctor Creek';
 CREATE TABLE IF NOT EXISTS fishlake_events (
  id INTEGER PRIMARY KEY, gateway_id TEXT NOT NULL CHECK(gateway_id='heltec-fishlake'),
- station_id TEXT NOT NULL REFERENCES stations(id), node_num INTEGER NOT NULL CHECK(node_num=1222051909),
+ station_id TEXT NOT NULL REFERENCES stations(id), node_num INTEGER NOT NULL CHECK(node_num=3257761772),
  packet_id INTEGER NOT NULL, seq INTEGER NOT NULL, up_ms INTEGER NOT NULL,
  state TEXT NOT NULL CHECK(state IN ('ALARM','NORMAL','UNKNOWN')), reason TEXT NOT NULL,
  observed_at TEXT NOT NULL, received_at TEXT NOT NULL, payload TEXT NOT NULL,

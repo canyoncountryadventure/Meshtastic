@@ -1,4 +1,4 @@
-export const GW='heltec-fishlake', NODE=1222051909;
+export const GW='heltec-fishlake', NODE=3257761772;
 export const json=(data,status=200)=>Response.json(data,{status,headers:{'cache-control':'private, no-store','x-content-type-options':'nosniff'}});
 export const failure=(error,status=400)=>json({error},status);
 export const rows=async(db,sql,...args)=>(await db.prepare(sql).bind(...args).all()).results;
@@ -34,7 +34,7 @@ export async function acceptAlarm(env,d){
 }
 export async function evaluateAlerts(env,now=Date.now()){
  const a=await assignment(env);if(!a)return;
- const history=await rows(env.DB,"SELECT * FROM fishlake_events ORDER BY received_at DESC,id DESC LIMIT 256");
+ const history=await rows(env.DB,"SELECT * FROM fishlake_events WHERE node_num=3257761772 ORDER BY received_at DESC,id DESC LIMIT 256");
  const {current:latest,known}=sourceSnapshots(history,true);
  const h=await env.DB.prepare('SELECT received_at FROM fishlake_sentinel_health WHERE gateway_id=?').bind(GW).first();
  const stamp=new Date(now).toISOString();

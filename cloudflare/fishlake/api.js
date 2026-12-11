@@ -8,14 +8,13 @@ export async function fishlakeApi(request,env,actor){
  if(path==='/api/fishlake'&&method==='GET'){
   const [c,h,events,alerts,pumps]=await Promise.all([
    config(env),env.DB.prepare('SELECT * FROM fishlake_sentinel_health WHERE gateway_id=?').bind(GW).first(),
-   rows(env.DB,'SELECT id,state,reason,observed_at,received_at,payload FROM fishlake_events ORDER BY observed_at DESC,id DESC LIMIT 200'),
+   rows(env.DB,'SELECT id,state,reason,observed_at,received_at,payload FROM fishlake_events WHERE node_num=3257761772 ORDER BY observed_at DESC,id DESC LIMIT 200'),
    rows(env.DB,'SELECT * FROM fishlake_alerts ORDER BY opened_at DESC LIMIT 60'),
    rows(env.DB,'SELECT observed_at,received_at,pump_telemetry FROM readings WHERE station_id=? AND client_id=? AND pump_telemetry IS NOT NULL ORDER BY received_at DESC LIMIT 100',a.station_id,a.client_id)
   ]);
   const data={actor:{role:actor.role,email:actor.email},station:{id:a.station_id,name:a.station_name,node:NODE},gateway:GW,health:h?{received_at:h.received_at,...JSON.parse(h.body)}:null,events:events.map(e=>({...e,payload:JSON.parse(e.payload)})),alerts,pumps:pumps.map(p=>({...p,pumps:JSON.parse(p.pump_telemetry)})),offline_minutes:a.offline_minutes,gateway_offline_minutes:a.gateway_offline_minutes};
   data.current_auto=sourceSnapshots(data.events,true).current;
-  const seeedData=actor.role==='admin'?await rows(env.DB,"SELECT * FROM fishlake_sentinel_seeed_test_packets ORDER BY received_at DESC,id DESC LIMIT 200"):[];
-  if(actor.role==='admin')Object.assign(data,{config:c,operations:a,seeed_poll:await env.DB.prepare("SELECT * FROM fishlake_poll_overrides WHERE node_num=3257761772").first(),seeed_test:seeedData,seeed_current:sourceSnapshots(seeedData).current,credential_ready:!!env.FISHLAKE_GATEWAY_KEY,email_ready:!!env.RESEND_API_KEY&&!!env.ALERT_FROM,releases:await rows(env.DB,'SELECT * FROM fishlake_releases ORDER BY created_at DESC LIMIT 30'),actions:await rows(env.DB,'SELECT * FROM fishlake_actions ORDER BY created_at DESC,rowid DESC LIMIT 30')});
+  if(actor.role==='admin')Object.assign(data,{config:c,operations:a,credential_ready:!!env.FISHLAKE_GATEWAY_KEY,email_ready:!!env.RESEND_API_KEY&&!!env.ALERT_FROM,releases:await rows(env.DB,'SELECT * FROM fishlake_releases ORDER BY created_at DESC LIMIT 30'),actions:await rows(env.DB,'SELECT * FROM fishlake_actions ORDER BY created_at DESC,rowid DESC LIMIT 30')});
   return json(data);
  }
  if(actor.role!=='admin')return failure('Administrator access required',403);
@@ -33,17 +32,15 @@ export async function fishlakeApi(request,env,actor){
  if(path==='/api/fishlake/settings'){
   if(typeof d.poll_enabled!=='boolean'||![5,10,15,30,60].includes(d.poll_minutes)||![0,12,24,168].includes(d.reboot_hours)||typeof d.verbose!=='boolean')return failure('Invalid gateway settings');
   if(typeof d.notifications_enabled!=='boolean'||!validEmail(d.recipient)||!Number.isInteger(d.offline_minutes)||d.offline_minutes<5||d.offline_minutes>1440||!Number.isInteger(d.gateway_offline_minutes)||d.gateway_offline_minutes<5||d.gateway_offline_minutes>1440)return failure('Invalid notification settings');
-  if(d.seeed_poll_minutes!==undefined&&(![5,10,15,30,60].includes(d.seeed_poll_minutes)||typeof d.seeed_poll_enabled!=='boolean'))return failure('Invalid Seeed polling settings');
   if(d.notifications_enabled&&(!env.RESEND_API_KEY||!env.ALERT_FROM))return failure('Email delivery is not configured. Add the email provider before enabling notifications.',409);
   const changed=await env.DB.prepare('UPDATE fishlake_sentinel_config SET revision=revision+1,poll_enabled=?,poll_minutes=?,reboot_hours=?,verbose=? WHERE gateway_id=? AND revision=? RETURNING revision').bind(+d.poll_enabled,d.poll_minutes,d.reboot_hours,+d.verbose,GW,c.revision).first();
   if(!changed)return failure('Settings changed. Refresh before saving.',409);
   await env.DB.prepare('UPDATE fishlake_operations SET notifications_enabled=?,recipient=?,offline_minutes=?,gateway_offline_minutes=? WHERE gateway_id=?').bind(+d.notifications_enabled,d.recipient,d.offline_minutes,d.gateway_offline_minutes,GW).run();
-  if(d.seeed_poll_minutes!==undefined)await env.DB.prepare('UPDATE fishlake_poll_overrides SET enabled=?,interval_minutes=? WHERE node_num=3257761772').bind(+d.seeed_poll_enabled,d.seeed_poll_minutes).run();
   await audit(env,actor.email,'settings',d);return json({ok:true,revision:changed.revision});
  }
  if(path==='/api/fishlake/read-now'){
   const h=await env.DB.prepare('SELECT received_at,body FROM fishlake_sentinel_health WHERE gateway_id=?').bind(GW).first();
-  if(!h||Date.now()-Date.parse(h.received_at)>900000||JSON.parse(h.body).auto_dm_state?.poll_protocol!==2)return failure('Read now requires a recent Fishlake V1 gateway report with cloud polling support. Use DM: POLL FISHLAKE.',409);
+  if(!h||Date.now()-Date.parse(h.received_at)>900000||(JSON.parse(h.body).auto_dm_state?.poll_protocol!==3||JSON.parse(h.body).auto_dm_state?.node!==NODE))return failure('Read now requires a recent Fishlake V1 gateway report with Seeed station polling support. Use DM: POLL SEEED.',409);
   await env.DB.prepare('UPDATE fishlake_operations SET force_poll_revision=force_poll_revision+1,force_poll_requested_at=CURRENT_TIMESTAMP WHERE gateway_id=?').bind(GW).run();
   await env.DB.prepare('UPDATE fishlake_sentinel_config SET revision=revision+1 WHERE gateway_id=?').bind(GW).run();
   await audit(env,actor.email,'read-now',{node:NODE});return json({ok:true,message:'Queued for the next gateway sync (up to five minutes).'});

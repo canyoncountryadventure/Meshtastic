@@ -52,7 +52,9 @@ test('settings require revision, enforce intervals, and cannot claim unconfigure
 });
 test('cloud read and OTA remain unavailable without live capability/loader evidence',async()=>{
  const{env,sqlite}=setup();assert.equal((await fishlakeApi(req('/read-now',{expected_revision:1}),env,admin)).status,409);
- sqlite.prepare('INSERT INTO fishlake_sentinel_health VALUES(?,?,?)').run(GW,new Date().toISOString(),JSON.stringify({auto_dm_state:{poll_protocol:2}}));
+ sqlite.prepare('INSERT INTO fishlake_sentinel_health VALUES(?,?,?)').run(GW,new Date().toISOString(),JSON.stringify({auto_dm_state:{poll_protocol:2,node:1222051909}}));
+ assert.equal((await fishlakeApi(req('/read-now',{expected_revision:1}),env,admin)).status,409);
+ sqlite.prepare('UPDATE fishlake_sentinel_health SET body=?').run(JSON.stringify({auto_dm_state:{poll_protocol:3,node:NODE}}));
  assert.equal((await fishlakeApi(req('/read-now',{expected_revision:1}),env,admin)).status,200);
  assert.equal(sqlite.prepare('SELECT force_poll_revision FROM fishlake_operations').get().force_poll_revision,1);
  assert.equal(validRelease({version:'heltec-moab-v20',url:'https://github.com/foo',sha256:'a'.repeat(64)}),false);
@@ -61,18 +63,29 @@ test('cloud read and OTA remain unavailable without live capability/loader evide
 test('Fishlake page script parses and does not point controls at Moab endpoints',()=>{
  new Function(page.match(/<script>([\s\S]*)<\/script>/)[1]);assert.doesNotMatch(page,/\/api\/mesh|\/api\/firmware|heltec-moab/);assert.match(page,/Awaiting pump instrumentation/);
 });
-test('dual gateways retain Seeed test intake without changing Doctor Creek alarm state',async()=>{
- const{env,sqlite}=setup();const p={...packet('ALARM'),node:3257761772};
- const result=await receiver.fetch(new Request('https://receiver.test/v1/alarm',{method:'POST',headers:{'X-Ingest-Key':env.FISHLAKE_GATEWAY_KEY},body:JSON.stringify(p)}),env);
- assert.equal(result.status,200);assert.equal((await result.json()).test_only,true);
- assert.equal(sqlite.prepare('SELECT count(*) n FROM fishlake_events').get().n,0);
- assert.equal(sqlite.prepare('SELECT count(*) n FROM fishlake_alerts').get().n,0);
- assert.equal(sqlite.prepare('SELECT count(*) n FROM fishlake_sentinel_seeed_test_packets').get().n,1);
- for(const dual of [false,true]){
-  const h={'X-Ingest-Key':env.FISHLAKE_GATEWAY_KEY};if(dual)h['X-CCA-Gateway-Version']='fishlake-v1-dual';
-  const r=await receiver.fetch(new Request('https://receiver.test/v10/config',{headers:h}),env);
-  assert.equal(r.status,200);const c=await r.json();assert.equal(c.nodes.length,dual?2:1);assert.equal(c.auto_dm.length,dual?2:1);assert.equal(c.gateway,GW);
+test('Seeed is the live station, retired RAK is rejected, and legacy gateways stop RAK polling',async()=>{
+ const{env,sqlite}=setup();
+ const receive=p=>receiver.fetch(new Request('https://receiver.test/v1/alarm',{method:'POST',headers:{'X-Ingest-Key':env.FISHLAKE_GATEWAY_KEY},body:JSON.stringify(p)}),env);
+ const result=await receive(packet('ALARM'));assert.equal(result.status,200);assert.equal((await result.json()).stored,true);
+ assert.equal((await receive({...packet(),node:1222051909})).status,422);
+ assert.equal(sqlite.prepare('SELECT count(*) n FROM fishlake_events').get().n,1);
+ assert.equal(sqlite.prepare('SELECT count(*) n FROM fishlake_alerts WHERE closed_at IS NULL').get().n,1);
+ const view=await(await fishlakeApi(req(),env,{role:'client',clients:['fish']})).json();
+ assert.equal(view.station.node,3257761772);assert.equal(view.current_auto.state,'ALARM');
+ for(const legacy of [false,true]){
+  const headers={'X-Ingest-Key':env.FISHLAKE_GATEWAY_KEY,'X-CCA-Gateway-Version':legacy?'fishlake-v1-dual':'fishlake-v1-seeed-station'};
+  const c=await(await receiver.fetch(new Request('https://receiver.test/v10/config',{headers}),env)).json();
+  assert.deepEqual(c.nodes.map(x=>x.id),legacy?[1222051909,NODE]:[NODE]);
+  assert.equal(c.auto_dm.find(x=>x.id===NODE).enabled,true);
+  if(legacy)assert.equal(c.auto_dm.find(x=>x.id===1222051909).enabled,false);
  }
+});
+test('station replacement preserves old assignment and packets as archives',()=>{
+ const{sqlite}=setup();sqlite.exec('PRAGMA ignore_check_constraints=ON;UPDATE fishlake_operations SET node_num=1222051909;PRAGMA ignore_check_constraints=OFF;');
+ sqlite.exec(readFileSync(new URL('promote-seeed.sql',import.meta.url),'utf8'));
+ assert.equal(sqlite.prepare('SELECT node_num FROM fishlake_operations').get().node_num,NODE);
+ assert.equal(sqlite.prepare('SELECT node_num FROM fishlake_operations_rak_archive').get().node_num,1222051909);
+ assert.equal(sqlite.prepare('SELECT count(*) n FROM fishlake_events').get().n,0);
 });
 
 test('the observed delayed UNKNOWN cannot replace newer NORMAL in status or alarm decisions',async()=>{
