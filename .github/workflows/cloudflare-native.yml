@@ -29,3 +29,15 @@ jobs:
           node cloudflare/watersheds/build-app.mjs
           node cloudflare/watersheds/build-backup-acceptance.mjs
           node cloudflare/monitor/build.mjs
+
+  fishlake:
+    name: Fishlake Operations and monitor integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test cloudflare/fishlake/fishlake.test.mjs cloudflare/monitor/watershed-feed.test.mjs cloudflare/monitor/watershed-dashboard.test.mjs cloudflare/monitor/watershed-view.test.mjs cloudflare/monitor/workspace-navigation.test.mjs
+      - run: node cloudflare/monitor/build.mjs
