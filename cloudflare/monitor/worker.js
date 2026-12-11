@@ -722,6 +722,8 @@ function showView(route){
  }
  if(!['home','watersheds','mesh','lift','pumps','admin','setup','firmware','dm'].includes(view))view='home';
  if(['watersheds','mesh','admin','setup','firmware','dm'].includes(view)&&me.role!=='admin')view='home';
+ // Fishlake pump monitoring has one canonical customer/owner view and data source.
+ if(view==='pumps'&&client?.name==='Fishlake NF'){location.replace('https://fishlake.canyoncountryecological.com/#pumps');return;}
  const nextClient=client&&['lift','pumps'].includes(view)?client.id:null;
  if(activeClient!==nextClient){cvMode='stations';cvToken++;cvSelected=null;$('#site-filter').value='';$('#station-search').value='';$('#pump-station').value='';closeStationDetail()}
  activeClient=nextClient;currentView=view;
