@@ -584,7 +584,7 @@ function updateHomeLift(){
    const st=clientStats(c.id);grid.append(workspaceCard('Client workspace','Fishlake NF','Doctor Creek alarm, station history, gateway status and pump monitoring.',()=>showView(clientRoute(c.id)),[['Stations',st.stations],['Reporting',st.reporting],['Alarms',st.alerts,st.alerts?'workspace-alert':''],['Offline',st.offline,st.offline?'workspace-warn':'']]));
    continue;
   }
-  const st=clientStats(c.id);grid.append(workspaceCard('Client workspace',c.name,st.awaiting?st.awaiting+' station(s) awaiting commissioning.':'Configured instruments, measurements, alerts and station history.',()=>showView(clientRoute(c.id)),[['Stations',st.stations],['Reporting',st.reporting],['Alarms',st.alerts,st.alerts?'workspace-alert':''],['Offline',st.offline,st.offline?'workspace-warn':'']))
+  const st=clientStats(c.id);grid.append(workspaceCard('Client workspace',c.name,st.awaiting?st.awaiting+' station(s) awaiting commissioning.':'Configured instruments, measurements, alerts and station history.',()=>showView(clientRoute(c.id)),[['Stations',st.stations],['Reporting',st.reporting],['Alarms',st.alerts,st.alerts?'workspace-alert':''],['Offline',st.offline,st.offline?'workspace-warn':'']]));
  }
  if(me?.role==='admin'){
   grid.append(workspaceCard('Owner only','Administrative','Notifications, firmware, auto DM, scheduled polls and client setup.',()=>showView('admin')));

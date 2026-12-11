@@ -4,6 +4,12 @@ import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 
 const source=await readFile(new URL('./worker.js',import.meta.url),'utf8');
+test('the complete monitor page script parses in a browser JavaScript engine',()=>{
+ const inline=source.match(/<script>([\s\S]*?)<\/script>/);
+ assert.ok(inline,'monitor page should contain a script');
+ const rendered=inline[1].replace('${createWatershedView.toString()}','function () {}');
+ assert.doesNotThrow(()=>new vm.Script(rendered));
+});
 const navigation=source.slice(source.indexOf('function brandedWorkspaceRoute(){'),source.indexOf('let dqRequest=0;'));
 function page(role='admin',hash='#mesh'){
  const nodes=new Map(),calls={watersheds:0,legacy:0,home:0,navigations:[]};
