@@ -49,3 +49,8 @@ CREATE TABLE IF NOT EXISTS fishlake_poll_overrides (
 );
 INSERT OR IGNORE INTO fishlake_poll_overrides(node_num,enabled,interval_minutes)
  SELECT 3257761772,poll_enabled,poll_minutes FROM fishlake_sentinel_config WHERE gateway_id='heltec-fishlake';
+
+-- Fishlake authenticated email subscriptions and per-recipient delivery ledger.
+CREATE TABLE IF NOT EXISTS fishlake_email_subscribers (client_id TEXT NOT NULL,email TEXT NOT NULL COLLATE NOCASE,active INTEGER NOT NULL DEFAULT 1 CHECK(active IN(0,1)),created_at TEXT NOT NULL,updated_at TEXT NOT NULL,active_since TEXT NOT NULL,PRIMARY KEY(client_id,email));
+CREATE TABLE IF NOT EXISTS fishlake_subscriber_deliveries (id TEXT PRIMARY KEY,alert_id TEXT NOT NULL,client_id TEXT NOT NULL,email TEXT NOT NULL COLLATE NOCASE,phase TEXT NOT NULL CHECK(phase IN('alarm','restored')),created_at TEXT NOT NULL,sent_at TEXT,claim_until TEXT,error TEXT,attempts INTEGER NOT NULL DEFAULT 0,cancelled_at TEXT,UNIQUE(alert_id,client_id,email,phase));
+CREATE INDEX IF NOT EXISTS fishlake_subscriber_pending ON fishlake_subscriber_deliveries(sent_at,cancelled_at,created_at);
