@@ -81,11 +81,12 @@ test('Seeed is the live station, retired RAK is rejected, and legacy gateways st
  }
 });
 test('station replacement preserves old assignment and packets as archives',()=>{
- const{sqlite}=setup();sqlite.exec('PRAGMA ignore_check_constraints=ON;UPDATE fishlake_operations SET node_num=1222051909;PRAGMA ignore_check_constraints=OFF;');
+ const{sqlite}=setup();sqlite.prepare("INSERT INTO fishlake_sentinel_seeed_test_packets(node_num,packet_id,node_uptime_ms,seq,state,reason,raw,received_at,age_ms,rssi,snr,changes,node_lost,gateway_dropped) VALUES(3257761772,7,70000,7,'NORMAL','CHANGE',1,?,0,-40,5,2,0,0)").run(new Date().toISOString());sqlite.exec('PRAGMA ignore_check_constraints=ON;UPDATE fishlake_operations SET node_num=1222051909;PRAGMA ignore_check_constraints=OFF;');
  sqlite.exec(readFileSync(new URL('promote-seeed.sql',import.meta.url),'utf8'));
  assert.equal(sqlite.prepare('SELECT node_num FROM fishlake_operations').get().node_num,NODE);
  assert.equal(sqlite.prepare('SELECT node_num FROM fishlake_operations_rak_archive').get().node_num,1222051909);
- assert.equal(sqlite.prepare('SELECT count(*) n FROM fishlake_events').get().n,0);
+ assert.equal(sqlite.prepare('SELECT count(*) n FROM fishlake_events').get().n,1);
+ const measured=sqlite.prepare('SELECT state,payload FROM fishlake_events').get();assert.equal(measured.state,'NORMAL');assert.equal(JSON.parse(measured.payload).commissioning_record,1);
 });
 
 test('the observed delayed UNKNOWN cannot replace newer NORMAL in status or alarm decisions',async()=>{
