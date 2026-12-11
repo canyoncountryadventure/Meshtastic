@@ -1,4 +1,4 @@
-import {GW,NODE,json,failure,rows,config,assignment,audit,canRead} from './data.js';
+import {GW,NODE,json,failure,rows,config,assignment,audit,canRead,sourceSnapshots} from './data.js';
 const validEmail=v=>typeof v==='string'&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 export function validRelease(d){return /^fishlake-sentinel-gateway-[A-Za-z0-9._-]{1,32}$/.test(d.version||'')&&/^[0-9a-f]{64}$/.test(d.sha256||'')&&/^https:\/\/raw\.githubusercontent\.com\/canyoncountryadventure\/firmware\/[0-9a-f]{40}\/downloads\/Fishlake-Sentinel-Gateway-v1\/Fishlake-Sentinel-Gateway-v1\.bin$/.test(d.url||'');}
 export async function fishlakeApi(request,env,actor){
@@ -13,7 +13,9 @@ export async function fishlakeApi(request,env,actor){
    rows(env.DB,'SELECT observed_at,received_at,pump_telemetry FROM readings WHERE station_id=? AND client_id=? AND pump_telemetry IS NOT NULL ORDER BY received_at DESC LIMIT 100',a.station_id,a.client_id)
   ]);
   const data={actor:{role:actor.role,email:actor.email},station:{id:a.station_id,name:a.station_name,node:NODE},gateway:GW,health:h?{received_at:h.received_at,...JSON.parse(h.body)}:null,events:events.map(e=>({...e,payload:JSON.parse(e.payload)})),alerts,pumps:pumps.map(p=>({...p,pumps:JSON.parse(p.pump_telemetry)})),offline_minutes:a.offline_minutes,gateway_offline_minutes:a.gateway_offline_minutes};
-  if(actor.role==='admin')Object.assign(data,{config:c,operations:a,seeed_poll:await env.DB.prepare("SELECT * FROM fishlake_poll_overrides WHERE node_num=3257761772").first(),seeed_test:await rows(env.DB,"SELECT * FROM fishlake_sentinel_seeed_test_packets ORDER BY received_at DESC,id DESC LIMIT 20"),credential_ready:!!env.FISHLAKE_GATEWAY_KEY,email_ready:!!env.RESEND_API_KEY&&!!env.ALERT_FROM,releases:await rows(env.DB,'SELECT * FROM fishlake_releases ORDER BY created_at DESC LIMIT 30'),actions:await rows(env.DB,'SELECT * FROM fishlake_actions ORDER BY created_at DESC,rowid DESC LIMIT 30')});
+  data.current_auto=sourceSnapshots(data.events,true).current;
+  const seeedData=actor.role==='admin'?await rows(env.DB,"SELECT * FROM fishlake_sentinel_seeed_test_packets ORDER BY received_at DESC,id DESC LIMIT 200"):[];
+  if(actor.role==='admin')Object.assign(data,{config:c,operations:a,seeed_poll:await env.DB.prepare("SELECT * FROM fishlake_poll_overrides WHERE node_num=3257761772").first(),seeed_test:seeedData,seeed_current:sourceSnapshots(seeedData).current,credential_ready:!!env.FISHLAKE_GATEWAY_KEY,email_ready:!!env.RESEND_API_KEY&&!!env.ALERT_FROM,releases:await rows(env.DB,'SELECT * FROM fishlake_releases ORDER BY created_at DESC LIMIT 30'),actions:await rows(env.DB,'SELECT * FROM fishlake_actions ORDER BY created_at DESC,rowid DESC LIMIT 30')});
   return json(data);
  }
  if(actor.role!=='admin')return failure('Administrator access required',403);

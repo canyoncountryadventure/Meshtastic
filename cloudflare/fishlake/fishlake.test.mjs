@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import {fishlakeApi,validRelease} from './api.js';
 import receiver,{validAlarm} from './receiver.js';
-import {acceptAlarm,evaluateAlerts,observationTime,NODE,GW} from './data.js';
+import {acceptAlarm,evaluateAlerts,observationTime,sourceSnapshots,NODE,GW} from './data.js';
 import {page} from './page.js';
 function setup(){
  const sqlite=new DatabaseSync(':memory:');
@@ -73,4 +73,19 @@ test('dual gateways retain Seeed test intake without changing Doctor Creek alarm
   const r=await receiver.fetch(new Request('https://receiver.test/v10/config',{headers:h}),env);
   assert.equal(r.status,200);const c=await r.json();assert.equal(c.nodes.length,dual?2:1);assert.equal(c.auto_dm.length,dual?2:1);assert.equal(c.gateway,GW);
  }
+});
+
+test('the observed delayed UNKNOWN cannot replace newer NORMAL in status or alarm decisions',async()=>{
+ const normal={id:2,seq:14,node_uptime_ms:1150530,state:'NORMAL',reason:'CHANGE',received_at:'2026-12-11T16:12:07.340Z'};
+ const old={id:3,seq:13,node_uptime_ms:1147867,state:'UNKNOWN',reason:'CHANGE',received_at:'2026-12-11T16:12:10.309Z'};
+ assert.equal(sourceSnapshots([old,normal]).current,normal);
+ const boot={id:4,seq:1,node_uptime_ms:20,state:'UNKNOWN',reason:'BOOT',received_at:'2026-12-11T16:13:00Z'};
+ const clear={id:5,seq:2,node_uptime_ms:5000,state:'NORMAL',reason:'CHANGE',received_at:'2026-12-11T16:13:05Z'};
+ assert.equal(sourceSnapshots([clear,old,normal,boot]).current,clear);
+ const{env,sqlite}=setup();
+ await acceptAlarm(env,{...packet('ALARM',14),up_ms:1150530});
+ await acceptAlarm(env,{...packet('NORMAL',13),up_ms:1147867});
+ assert.equal(sqlite.prepare("SELECT count(*) n FROM fishlake_alerts WHERE kind='alarm' AND closed_at IS NULL").get().n,1);
+ await acceptAlarm(env,{...packet('NORMAL',15),up_ms:1200000});
+ assert.equal(sqlite.prepare("SELECT count(*) n FROM fishlake_alerts WHERE kind='alarm' AND closed_at IS NULL").get().n,0);
 });

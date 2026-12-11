@@ -6,6 +6,19 @@ export const config=env=>env.DB.prepare('SELECT * FROM fishlake_sentinel_config 
 export const assignment=env=>env.DB.prepare('SELECT o.*,s.name AS station_name FROM fishlake_operations o JOIN stations s ON s.id=o.station_id AND s.client_id=o.client_id WHERE o.gateway_id=?').bind(GW).first();
 export const audit=(env,actor,action,detail)=>env.DB.prepare('INSERT INTO fishlake_actions(id,actor,action,detail) VALUES(?,?,?,?)').bind(crypto.randomUUID(),actor,action,JSON.stringify(detail)).run();
 export function canRead(actor,a){return !!actor&&!!a&&(actor.role==='admin'||actor.clients?.includes(a.client_id));}
+export function sourceSnapshots(records,automaticOnly=false){
+ const after=(a,b)=>{const delta=(a-b)>>>0;return delta!==0&&delta<0x80000000;};
+ const fields=r=>{const p=typeof r.payload==='string'?JSON.parse(r.payload):r.payload||r;return {seq:r.seq??p.seq,up:r.node_uptime_ms??r.up_ms??p.up_ms,reason:r.reason??p.reason};};
+ let current=null,known=null;
+ for(const record of [...records].sort((a,b)=>String(a.received_at||'').localeCompare(String(b.received_at||''))||(a.id||0)-(b.id||0))){
+  if(automaticOnly&&record.reason==='DM')continue;
+  const incoming=fields(record),previous=current&&fields(current);
+  const newer=!previous||(incoming.reason==='BOOT'&&incoming.seq<previous.seq&&incoming.up<previous.up)||
+   (incoming.up!==previous.up?after(incoming.up,previous.up):after(incoming.seq,previous.seq));
+  if(newer){current=record;if(record.state!=='UNKNOWN')known=record;}
+ }
+ return {current,known};
+}
 export function observationTime(d,now=Date.now()){
  const inferred=now-d.age_ms,reported=d.received_utc*1000;
  // Never let a future/broken gateway clock suppress later real observations.
@@ -21,8 +34,8 @@ export async function acceptAlarm(env,d){
 }
 export async function evaluateAlerts(env,now=Date.now()){
  const a=await assignment(env);if(!a)return;
- const latest=await env.DB.prepare("SELECT * FROM fishlake_events WHERE reason<>'DM' ORDER BY observed_at DESC,id DESC LIMIT 1").first();
- const known=await env.DB.prepare("SELECT * FROM fishlake_events WHERE reason<>'DM' AND state<>'UNKNOWN' ORDER BY observed_at DESC,id DESC LIMIT 1").first();
+ const history=await rows(env.DB,"SELECT * FROM fishlake_events ORDER BY received_at DESC,id DESC LIMIT 256");
+ const {current:latest,known}=sourceSnapshots(history,true);
  const h=await env.DB.prepare('SELECT received_at FROM fishlake_sentinel_health WHERE gateway_id=?').bind(GW).first();
  const stamp=new Date(now).toISOString();
  const set=async(kind,active)=>{
