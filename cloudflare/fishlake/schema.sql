@@ -4,7 +4,10 @@ CREATE TABLE IF NOT EXISTS fishlake_operations (
  client_id TEXT NOT NULL REFERENCES clients(id), station_id TEXT NOT NULL REFERENCES stations(id),
  node_num INTEGER NOT NULL CHECK(node_num=3257761772), notifications_enabled INTEGER NOT NULL DEFAULT 0,
  recipient TEXT NOT NULL, offline_minutes INTEGER NOT NULL DEFAULT 15,
- gateway_offline_minutes INTEGER NOT NULL DEFAULT 15, force_poll_revision INTEGER NOT NULL DEFAULT 0, force_poll_requested_at TEXT
+ gateway_offline_minutes INTEGER NOT NULL DEFAULT 15,
+ station_offline_email INTEGER NOT NULL DEFAULT 0 CHECK(station_offline_email IN (0,1)),
+ gateway_offline_email INTEGER NOT NULL DEFAULT 0 CHECK(gateway_offline_email IN (0,1)),
+ station_email_since TEXT, gateway_email_since TEXT, force_poll_revision INTEGER NOT NULL DEFAULT 0, force_poll_requested_at TEXT
 );
 INSERT OR IGNORE INTO fishlake_operations(gateway_id,client_id,station_id,node_num,recipient)
  SELECT 'heltec-fishlake',c.id,s.id,3257761772,c.alert_email FROM clients c JOIN stations s ON s.client_id=c.id
@@ -51,6 +54,9 @@ INSERT OR IGNORE INTO fishlake_poll_overrides(node_num,enabled,interval_minutes)
  SELECT 3257761772,poll_enabled,poll_minutes FROM fishlake_sentinel_config WHERE gateway_id='heltec-fishlake';
 
 -- Fishlake authenticated email subscriptions and per-recipient delivery ledger.
-CREATE TABLE IF NOT EXISTS fishlake_email_subscribers (client_id TEXT NOT NULL,email TEXT NOT NULL COLLATE NOCASE,active INTEGER NOT NULL DEFAULT 1 CHECK(active IN(0,1)),created_at TEXT NOT NULL,updated_at TEXT NOT NULL,active_since TEXT NOT NULL,PRIMARY KEY(client_id,email));
+CREATE TABLE IF NOT EXISTS fishlake_email_subscribers (client_id TEXT NOT NULL,email TEXT NOT NULL COLLATE NOCASE,active INTEGER NOT NULL DEFAULT 1 CHECK(active IN(0,1)),created_at TEXT NOT NULL,updated_at TEXT NOT NULL,active_since TEXT NOT NULL,alert_mask INTEGER NOT NULL DEFAULT 0 CHECK(alert_mask BETWEEN 0 AND 15),PRIMARY KEY(client_id,email));
 CREATE TABLE IF NOT EXISTS fishlake_subscriber_deliveries (id TEXT PRIMARY KEY,alert_id TEXT NOT NULL,client_id TEXT NOT NULL,email TEXT NOT NULL COLLATE NOCASE,phase TEXT NOT NULL CHECK(phase IN('alarm','restored')),created_at TEXT NOT NULL,sent_at TEXT,claim_until TEXT,error TEXT,attempts INTEGER NOT NULL DEFAULT 0,cancelled_at TEXT,UNIQUE(alert_id,client_id,email,phase));
 CREATE INDEX IF NOT EXISTS fishlake_subscriber_pending ON fishlake_subscriber_deliveries(sent_at,cancelled_at,created_at);
+
+-- Existing D1 databases: inspect PRAGMA table_info first, then add any missing columns with ALTER TABLE ADD COLUMN using the definitions above.
+-- Alert mask: 1=Doctor Creek alarm, 2=alarm restored, 4=station offline/restored, 8=gateway offline/restored. Zero is no opt-in.
