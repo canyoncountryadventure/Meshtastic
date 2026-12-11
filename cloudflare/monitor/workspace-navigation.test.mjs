@@ -8,9 +8,9 @@ const navigation=source.slice(source.indexOf('function brandedWorkspaceRoute(){'
 function page(role='admin',hash='#mesh'){
  const nodes=new Map(),calls={watersheds:0,legacy:0,home:0,navigations:[]};
  const element=selector=>{if(!nodes.has(selector))nodes.set(selector,{hidden:true,value:'',textContent:''});return nodes.get(selector);};
- const context={me:{role},initialized:true,activeClient:null,currentView:'home',state:{clients:[]},location:{hash,assign(url){calls.navigations.push(url)}},document:{body:{classList:{toggle(){}}}},$:element,
+ const context={me:{role},initialized:true,activeClient:null,currentView:'home',cvMode:'stations',cvToken:0,cvSelected:null,state:{clients:[]},location:{hash,assign(url){calls.navigations.push(url)}},document:{body:{classList:{toggle(){}}}},$:element,
   history:{replaceState(_state,_title,value){context.location.hash=value;}},
-  watershedView:{enter(){calls.watersheds++;}},loadWatersheds(){},loadHome(){calls.home++;},loadMesh(){calls.legacy++;},markWorkspaceNav(){}};
+  watershedView:{enter(){calls.watersheds++;}},loadWatersheds(){},loadHome(){calls.home++;},loadMesh(){calls.legacy++;},markWorkspaceNav(){},draw(){},refreshPumpSelect(){},pumpStations(){return []},closeStationDetail(){},loadPumpDiagnostics(){}};
  vm.createContext(context);vm.runInContext(navigation,context);
  return {context,nodes,calls,element,open:route=>context.showView(route)};
 }
@@ -61,12 +61,18 @@ test('retired Castle Valley is excluded from navigation, overview cards, and old
  assert.equal(p.context.state.clients.length,2);
 });
 
-test('Fishlake workspace and saved station links open the one live alarm page',()=>{
+test('Fishlake workspace and saved station links stay on the main monitor',()=>{
  const p=page('client','#client/fish/alarms');
  p.context.state.clients=[{id:'fish',name:'Fishlake NF'},{id:'other',name:'Other client'}];
+ p.context.clientRoute=(id,tab='alarms')=>'client/'+id+'/'+tab;
  p.open('client/fish/alarms');
+ assert.equal(p.context.currentView,'lift');
+ assert.equal(p.context.activeClient,'fish');
+ assert.equal(p.element('#lift-view').hidden,false);
  p.open('client/fish/pumps');
- assert.deepEqual(p.calls.navigations,['https://fishlake.canyoncountryecological.com/','https://fishlake.canyoncountryecological.com/#pumps']);
- assert.equal(p.context.currentView,'home');
+ assert.equal(p.context.currentView,'pumps');
+ assert.deepEqual(p.calls.navigations,[]);
+ assert.match(source,/st\.fishlake=\{state:latest\?\.state/);
+ assert.match(source,/if\(station\.fishlake\)\{/);
  assert.doesNotMatch(source,/id="fishlake-operations-link"/);
 });

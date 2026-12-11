@@ -1,6 +1,6 @@
 import {fishlakeApi} from '../fishlake/api.js';
 import {fishlakePage} from '../fishlake/page.js';
-import {assignment as fishlakeAssignment,canRead as fishlakeCanRead} from '../fishlake/data.js';
+import {assignment as fishlakeAssignment,canRead as fishlakeCanRead,sourceSnapshots as fishlakeSourceSnapshots} from '../fishlake/data.js';
 import {createWatershedView} from './watershed-view.js';
 import {watershedDashboard} from './watershed-dashboard.js';
 import {watershedSummary,watershedPh} from './watershed-feed.js';
@@ -335,7 +335,7 @@ function compactExternalInstrument(st,g){
 function draw(){let alarm=0,offline=0,normal=0,shown=0;const wrap=$('#stations'),siteFilter=$('#site-filter').hidden?'':$('#site-filter').value,q=$('#station-search').value.trim().toLowerCase();wrap.replaceChildren();for(const station of scopedStations()){
  const site=state.sites.find(x=>x.id===station.site_id),client=state.clients.find(x=>x.id===station.client_id),live=stationLive(station),down=stationDown(station),active=state.alerts.some(x=>x.station_id===station.id&&x.kind==='alarm'),profile=stationConfig(station),links=meshLinks(station),gauges=externalSources(station);
  const invalid=links.some(m=>m.distance_valid===0);
- const low=links.some(m=>m.battery_percent!=null&&m.battery_percent<=20);const status=active?'Alarm active':!live?(gauges.length?'State gauge':'Awaiting report'):down?'Offline':invalid?'Invalid reading':low?'Low battery':profile&&!profile.alarm_enabled?'Reporting':'Normal';
+ const low=links.some(m=>m.battery_percent!=null&&m.battery_percent<=20);const status=active?'Alarm active':!live?(gauges.length?'State gauge':'Awaiting report'):down?'Offline':station.fishlake?.state==='UNKNOWN'?'Unknown':invalid?'Invalid reading':low?'Low battery':profile&&!profile.alarm_enabled?'Reporting':'Normal';
  if(down&&live)offline++;else if(active)alarm++;else if(live)normal++;
  if((siteFilter&&station.site_id!==siteFilter)||(q&&!(station.name+' '+(site?.name||'')+' '+(client?.name||'')).toLowerCase().includes(q)))continue;shown++;
  const card=el('article','card client-station-card'),top=el('div','cardtop');
@@ -344,7 +344,8 @@ function draw(){let alarm=0,offline=0,normal=0,shown=0;const wrap=$('#stations')
  const target=radio.includes(1252758033)||label.includes('mill creek')?'RAK4631 · RAK Water V12':radio.includes(1683604927)||label.includes('small seed')?'Seeed XIAO nRF52840 · HOBO Safe V9':radio.includes(1439303287)||radio.includes(1668198402)||label.includes('dyp01')||label.includes('south cottonwood')?'RAK4631 · RAK Water V12':radio.includes(647393146)||label.includes('castle creek at castleton')?'Seeed XIAO nRF52840 · HOBO Safe V9':radio.includes(1949224949)||label.includes('pack creek')?'RAK4631 · RAK Water V12':null;
  if(target)card.append(el('small','client-card-source','Radio / firmware target: '+target+' · installed version unverified'));
  const values=readValues({measurements_json:station.latest_measurements}),items=[];
- if(profile){for(const c of profile.channels){if(links.length&&['distance_ft','stage_ft'].includes(c.key))continue;if(['ph','mx2501_temperature_f'].includes(c.key)&&/MX\\s*2501/i.test(profile.model||''))continue;if(values[c.key]!=null)items.push([c.label,formatChannel(c,values[c.key])])}if(station.latest_level!=null)items.push(['Level',waterFixed(station.latest_level)]);if(station.latest_battery!=null)items.push(['Battery',station.latest_battery]);if(profile.alarm_enabled)items.push(['Alarm',active?'Active':station.commissioned?'Clear':'Not reported']);}
+ if(station.fishlake){items.push(['Alarm contact',station.fishlake.state==='ALARM'?'Active':station.fishlake.state==='NORMAL'?'Clear':'Unknown']);items.push(['Radio','Seeed POS Seed']);items.push(['Gateway',station.fishlake.gateway_at?'Last check-in '+meshFormat(station.fishlake.gateway_at):'No check-in']);}
+ else if(profile){for(const c of profile.channels){if(links.length&&['distance_ft','stage_ft'].includes(c.key))continue;if(['ph','mx2501_temperature_f'].includes(c.key)&&/MX\\s*2501/i.test(profile.model||''))continue;if(values[c.key]!=null)items.push([c.label,formatChannel(c,values[c.key])])}if(station.latest_level!=null)items.push(['Level',waterFixed(station.latest_level)]);if(station.latest_battery!=null)items.push(['Battery',station.latest_battery]);if(profile.alarm_enabled)items.push(['Alarm',active?'Active':station.commissioned?'Clear':'Not reported']);}
  else if(!links.length&&!gauges.length){items.push(['Level',waterFixed(station.latest_level)],['Battery',station.latest_battery??'—'])}
  const addMetrics=(parent,rows)=>{if(!rows.length)return;const grid=el('div','client-card-metrics');for(const [label,val] of rows){const block=el('div');block.append(el('span','',label),el('b','',String(val)));grid.append(block)}parent.append(grid)};
  addMetrics(card,items);
@@ -579,13 +580,16 @@ function updateHomeLift(){
   grid.append(workspaceCard('Environmental monitoring','SE Utah Watersheds',primary?.public_only?'Public feed only · private summaries temporarily unavailable.':'Stream flow, water temperature, groundwater, water quality and station history.',()=>showView('watersheds'),values))
  }
  for(const c of visibleWorkspaces()){
-  if(c.name==='Fishlake NF'){
-   grid.append(workspaceCard('Client workspace','Fishlake NF','Doctor Creek alarm, station history, gateway status and pump monitoring.',()=>showView(clientRoute(c.id))));
+ if(c.name==='Fishlake NF'){
+   const st=clientStats(c.id);grid.append(workspaceCard('Client workspace','Fishlake NF','Doctor Creek alarm, station history, gateway status and pump monitoring.',()=>showView(clientRoute(c.id)),[['Stations',st.stations],['Reporting',st.reporting],['Alarms',st.alerts,st.alerts?'workspace-alert':''],['Offline',st.offline,st.offline?'workspace-warn':'']]));
    continue;
   }
   const st=clientStats(c.id);grid.append(workspaceCard('Client workspace',c.name,st.awaiting?st.awaiting+' station(s) awaiting commissioning.':'Configured instruments, measurements, alerts and station history.',()=>showView(clientRoute(c.id)),[['Stations',st.stations],['Reporting',st.reporting],['Alarms',st.alerts,st.alerts?'workspace-alert':''],['Offline',st.offline,st.offline?'workspace-warn':'']))
  }
- if(me?.role==='admin')grid.append(workspaceCard('Owner only','Administrative','Notifications, firmware, auto DM, scheduled polls and client setup.',()=>showView('admin')));
+ if(me?.role==='admin'){
+  grid.append(workspaceCard('Owner only','Administrative','Notifications, firmware, auto DM, scheduled polls and client setup.',()=>showView('admin')));
+  if(visibleWorkspaces().some(c=>c.name==='Fishlake NF'))grid.append(workspaceCard('Owner only','Fishlake Operations','Gateway settings, alert delivery, remote reads and firmware.',()=>location.assign('https://fishlake.canyoncountryecological.com/#admin')));
+ }
  if(!grid.children.length)grid.append(el('div','empty','No client workspaces assigned.'));
  $('#home-checked').textContent='Checked '+new Date().toLocaleTimeString()
 }
@@ -708,12 +712,6 @@ function brandedWorkspaceRoute(){
 }
 function showView(route){
  if(!me||!initialized)return;
- const requested=String(route||'').split('/');
- if(requested[0]==='client'&&requested.length===3&&['alarms','pumps'].includes(requested[2])&&
-    visibleWorkspaces().some(c=>c.id===requested[1]&&c.name==='Fishlake NF')){
-  location.assign('https://fishlake.canyoncountryecological.com/'+(requested[2]==='pumps'?'#pumps':''));
-  return;
- }
  if(route==='mesh')route='watersheds';
  let view=route,client=null;
  const parts=String(route||'home').split('/');
@@ -942,6 +940,16 @@ async function showReadings(station,scroll=true){
  $('#export-readings').disabled=true;$('#export-readings').hidden=!!linked;$('#history-title').textContent=station.name;box.classList.add('show');$('#lift-view').classList.add('station-detail-open');content.replaceChildren(el('p','','Loading station measurements…'));if(scroll)box.scrollIntoView({behavior:'smooth',block:'start'});
  const valid=()=>detailRequest===token&&selectedStation?.id===station.id;
  try{
+  if(station.fishlake){
+   const data=await request('/api/fishlake');if(!valid())return;
+   const cutoff=Date.now()-hours*3600000,events=data.events.filter(e=>Date.parse(e.observed_at)>=cutoff).sort((a,b)=>Date.parse(b.observed_at)-Date.parse(a.observed_at));
+   $('#export-readings').hidden=true;content.replaceChildren(detailRange(hours),el('p','workspace-source','Automatic Seeed observations drive the alarm. DM replies are diagnostics. Times shown in Mountain Time. Latest 200 received observations are available.'));
+   const open=data.alerts.filter(a=>!a.closed_at),alerts=el('section','cv-panel');alerts.append(el('h3','','Open conditions'));
+   alerts.append(open.length?detailTable(['Condition','Opened · MT','Delivery'],open.map(a=>[a.kind,detailTime(a.opened_at),a.sent_at?'Sent':a.delivery_error||'Not sent'])):el('p','workspace-source','No open conditions.'));
+   content.append(alerts,detailTable(['Observed · MT','Alarm contact','Report','Received · MT'],events.map(e=>[detailTime(e.observed_at),e.state,e.reason==='DM'?'DM diagnostic':e.reason,detailTime(e.received_at)])));
+   if(!events.length)content.append(el('p','workspace-source','No Seeed observations in this time range.'));
+   return;
+  }
   const data=await request('/api/readings?station='+encodeURIComponent(station.id)+'&hours='+hours);if(!valid())return;
   readingCache=data.readings;content.replaceChildren();
   if(!linked||data.readings.length||/MX\\s*2501/i.test(stationConfig(station)?.model||'')){$('#export-readings').hidden=false;$('#export-readings').disabled=!data.readings.length;renderReadings(station,data.readings,hours,data.truncated);content.prepend(detailRange(hours))}
@@ -1738,6 +1746,19 @@ if (path === '/api/me' && method === 'GET') return json(actor);
       ]);
     }
     const stationRows=stations.results||[];
+    const fishlake=await fishlakeAssignment(env);
+    if(fishlake&&stationRows.some(st=>st.id===fishlake.station_id)){
+      const [records,conditions,health]=await Promise.all([
+        env.DB.prepare('SELECT id,state,reason,seq,up_ms,observed_at,received_at,payload FROM fishlake_events WHERE node_num=3257761772 ORDER BY received_at DESC,id DESC LIMIT 256').all(),
+        env.DB.prepare('SELECT id,kind,opened_at,sent_at FROM fishlake_alerts WHERE closed_at IS NULL ORDER BY opened_at DESC').all(),
+        env.DB.prepare('SELECT received_at FROM fishlake_sentinel_health WHERE gateway_id=?').bind(fishlake.gateway_id).first()
+      ]);
+      const latest=fishlakeSourceSnapshots(records.results||[],true).current;
+      const st=stationRows.find(st=>st.id===fishlake.station_id);
+      st.fishlake={state:latest?.state||'UNKNOWN',reason:latest?.reason||null,observed_at:latest?.observed_at||null,gateway_at:health?.received_at||null};
+      st.commissioned=latest?1:0;st.last_seen_at=latest?.observed_at||null;st.offline_after_minutes=fishlake.offline_minutes;
+      for(const condition of conditions.results||[])alerts.results.push({id:condition.id,client_id:fishlake.client_id,station_id:st.id,kind:condition.kind,status:'open',opened_at:condition.opened_at,sent_at:condition.sent_at});
+    }
     const linked=scope===null?await env.DB.prepare(MESH_LINK_SUMMARY).all():await env.DB.prepare(MESH_LINK_SUMMARY+" WHERE st.client_id IN ("+scope.map(()=>'?').join(',')+")").bind(...scope).all();
     const byStation=new Map();for(const row of linked.results||[]){if(!byStation.has(row.station_id))byStation.set(row.station_id,[]);byStation.get(row.station_id).push(row)}
     const mesh_inventory=actor.role==='admin'?(await env.DB.prepare("SELECT m.node_num,m.node_id,m.long_name,m.enabled,l.station_id,st.name AS station_name FROM mesh_stations m LEFT JOIN station_mesh_links l ON l.node_num=m.node_num LEFT JOIN stations st ON st.id=l.station_id ORDER BY m.long_name").all()).results:[];
