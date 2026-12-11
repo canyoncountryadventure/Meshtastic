@@ -1,3 +1,9 @@
+# Fishlake Operations — December 10, 2026 MST
+
+The dedicated Fishlake hostname now serves its own Operations workspace, including overview, alarms, pump data and owner administration. See ../fishlake/README.md for deployment, provisioning and notification setup. The host rejects legacy Moab administrative routes; authorized owners can still manage Moab from its existing monitor address. Existing client assignments and Access policy are retained.
+
+The monitor source is reconciled with the deployed December 10 snapshot before adding Fishlake routes, preserving on-demand state gauge and V21 DM controls. watershed-data.js preserves the exact previously deployed monitor pH read helper independently of the newer standalone watershed application's data module. No watershed Worker was redeployed.
+
 # CCES monitor watershed integration
 
 ## Castle Valley workspace retirement — December 7, 2026 MST

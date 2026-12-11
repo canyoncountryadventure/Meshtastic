@@ -1,6 +1,6 @@
 import {currentStationReading} from '../../lib/private-station-policy.js';
 import {all,parse} from '../watersheds/app-common.js';
-import {phHistory} from '../watersheds/app-data.js';
+import {phHistory} from './watershed-data.js';
 
 const types=['environment','device','mx2001','mx2501','water_distance','soil','rock_test','rugged_troll'];
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});

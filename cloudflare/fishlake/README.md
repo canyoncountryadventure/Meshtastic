@@ -1,0 +1,17 @@
+# Fishlake Operations
+
+Dedicated private workspace at https://fishlake.canyoncountryecological.com/. Cloudflare Access and existing client assignments protect it; administrator mutations require same-origin POST. Fishlake host rejects legacy Moab administration endpoints.
+
+RAK !48d70845 is mapped to the existing Doctor Creek station. Seeed !c22d7fec stays in isolated test storage and cannot change Doctor Creek alarms. Existing RAK test records are preserved. Real automatic packets enter fishlake_events; UNKNOWN and diagnostic DM replies cannot clear an alarm. Backlogged packets retain gateway observation time. Separate gateway and station offline conditions are evaluated every minute by cces-fishlake-sentinel. No synthetic production observations are inserted.
+
+Use schema.sql as an additive D1 migration in cces-monitor. Deploy receiver.js and data.js to cces-fishlake-sentinel; deploy monitor/build.mjs output to cces-monitor preserving all bindings, Access settings and schedules. Both Workers require the same separate FISHLAKE_GATEWAY_KEY secret. Provision it locally on the Heltec using the owner-only Administration > Show USB setup command. No credential belongs in source. Existing Moab credential/configuration is retained.
+
+The receiver supports old single-node and new dual-node V1 firmware. The protocol-2 V1 gateway adds a persisted, one-time cloud Read now request for RAK. Requests expire after ten minutes if not fetched, normally at the five-minute config poll. The page requires fresh capability evidence before enabling Read now. Radio POLL FISHLAKE / POLL RAK / POLL SEEED remain available.
+
+Firmware releases require an immutable raw GitHub Fishlake application URL and a checked SHA-256, application magic, size and identity marker. Install approval is one-shot and requires a recent loader-ready heartbeat. Matching verified-boot reports disable OTA and append an audit record. No image is automatically installed by deploying this workspace.
+
+Email notifications remain disabled until RESEND_API_KEY and ALERT_FROM are configured on the receiver and monitor. The existing client recipient is prefilled, editable, and visible only to owners. Dashboard conditions remain available without mail. No test emails are sent during deployment.
+
+Pump views read existing scoped pump telemetry when present. Current V1 alarm nodes do not measure current/runtime/starts; the page says awaiting instrumentation.
+
+Validation: node --test cloudflare/fishlake/fishlake.test.mjs plus the existing monitor integration tests.
