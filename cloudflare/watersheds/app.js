@@ -1,3 +1,5 @@
+import {WorkerEntrypoint as FishlakeMailEntrypoint} from 'cloudflare:workers';
+import {sendEmail as sendFishlakeMail} from './app-alerts.js';
 import assets from './app-assets.js';
 import {authorized,boundedJson} from './http.js';
 import {normalizePackets,storeNativePackets,PacketError,control} from './native.js';
@@ -128,3 +130,13 @@ export default {
   }
  }
 };
+
+export class FishlakeMailer extends FishlakeMailEntrypoint {
+  status(){return {sender:'stations@alerts.canyoncountryecological.com',domain_verified:this.env.FISHLAKE_SENDER_VERIFIED==='true',ready:this.env.ALERTS_ENABLED==='true'&&this.env.FISHLAKE_SENDER_VERIFIED==='true'&&Boolean(this.env.EMAIL_PROVIDER_KEY)};}
+  async send({to,subject,text,key}){
+    if(!this.status().ready)throw Error('Email provider unavailable');
+    if(typeof to!=='string'||to.length>254||!/^\S+@\S+\.\S+$/.test(to)||typeof subject!=='string'||!/^(ALERT: |RESTORED: |TEST: )Fishlake \/ /.test(subject)||subject.length>240||/[\r\n]/.test(subject)||typeof text!=='string'||text.length>4000||typeof key!=='string'||!/^fishlake-[a-zA-Z0-9-]{10,100}$/.test(key))throw Error('Invalid Fishlake message');
+    const id=await sendFishlakeMail({...this.env,EMAIL_SENDER:'CCES Fishlake <stations@alerts.canyoncountryecological.com>'},to,subject,text,key);
+    return {ok:!!id,id};
+  }
+}
