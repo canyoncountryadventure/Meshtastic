@@ -38,7 +38,18 @@ test('all supported packet types, historical timestamps, routing and private nod
   assert.equal(rows[0].observed_at,'1970-01-01T00:00:11.000Z');assert.deepEqual(JSON.parse(rows[0].metrics),payload);assert.equal(JSON.parse(rows[0].radio).hops_away,0);
  }
  const {rows}=await normalizePackets({...packet(),type:'soil',from:3044869407,payload:{soil_moisture_percent:0}});assert.equal(rows[0].node_num,3044869407);
- for(const node of PRIVATE_STATION_IDS){const result=await normalizePackets({...packet(),from:node});assert.equal(result.rows[0].node_num,node);}
+ for(const node of PRIVATE_STATION_IDS){if(node===1222051909)continue;const result=await normalizePackets({...packet(),from:node});assert.equal(result.rows[0].node_num,node);}
+});
+test('Mill Creek replacement keeps history and packet provenance for both loggers',async()=>{
+ const physical=1222051909,logical=1252758033;
+ const base={from:physical,timestamp:1797366754};
+ const mx2001={...base,type:'mx2001',packet_id:101,payload:{water_level_ft:1.43,temperature_c:2.161}};
+ const mx2501={...base,type:'mx2501',packet_id:102,payload:{protocol:1,logger_model:'MX2501',logger_mac:'F4:5E:4C:E3:AF:48',ph:8.86,temperature_c:2.1,electrode_mv:-93,sequence:1}};
+ const {rows,paused}=await normalizePackets([mx2001,mx2501,{...mx2001,from:logical}]);
+ assert.equal(rows.length,2);assert.deepEqual(paused,[{node_num:logical}]);
+ for(const row of rows){assert.equal(row.node_num,logical);assert.equal(row.station_name,'Mill Creek');assert.equal(JSON.parse(row.raw).from,physical);}
+ assert.equal(rows[1].packet_id,'mx2501:'+physical+':102');
+ await assert.rejects(()=>normalizePackets({...mx2501,payload:{...mx2501.payload,logger_mac:'D6:72:72:0F:FD:05'}}),/Invalid MX2501/);
 });
 test('malformed and invalid requests do not write observations',async()=>{
  const {sqlite,env}=database();
