@@ -7,11 +7,11 @@ import {appFetch} from './app.js';
 import {PRIVATE_STATION_IDS,filterPrivateTelemetry,MILL_CREEK_CUTOVER_AT} from '../../lib/private-station-policy.js';
 import {normalizePackets,storeNativePackets} from './native.js';
 import {v14ValidSlots} from './mesh-remote.js';
-const node=1252758033,old=1683604927;
+const node=1252758033,physical=1222051909,old=1683604927;
 const migration=readFileSync(new URL('./mill-creek-replacement.sql',import.meta.url),'utf8');
 test('gateway schedule accepts each radio and sensor independently',()=>{
  const off=()=>({node:0,interval_minutes:0,mode:0});
- const slots=[{node,interval_minutes:60,mode:4},{node:old,interval_minutes:60,mode:3},{node:1439303287,interval_minutes:60,mode:1},off()];
+ const slots=[{node:physical,interval_minutes:60,mode:4},{node:old,interval_minutes:60,mode:3},{node:1439303287,interval_minutes:60,mode:1},off()];
  assert(v14ValidSlots(slots));
  slots[1].mode=5;assert(v14ValidSlots(slots));
  slots[3]={node:old,interval_minutes:60,mode:4};assert(!v14ValidSlots(slots));
@@ -38,7 +38,7 @@ test('replacement accepts both HOBO types and exposes only post-deployment readi
  const before=new Date(Date.parse(MILL_CREEK_CUTOVER_AT)-1000).toISOString(),after=new Date(Date.parse(MILL_CREEK_CUTOVER_AT)+1000).toISOString();
  const rows=[];
  for(const [id,type,at,payload]of [[1,'mx2001',before,{water_level_ft:99,temperature_c:30}],[2,'mx2501',before,{ph:9}],[3,'mx2001',after,{water_level_ft:2,temperature_c:5}],[4,'mx2501',after,{ph:7.4}]]){
-  const body={from:node,type,packet_id:id,observed_at:at,payload:type==='mx2501'?{protocol:1,logger_model:'MX2501',logger_mac:'AA:BB:CC:DD:EE:01',sequence:id,temperature_c:5,electrode_mv:-10,...payload}:payload};
+  const body={from:physical,type,packet_id:id,observed_at:at,payload:type==='mx2501'?{protocol:1,logger_model:'MX2501',logger_mac:'F4:5E:4C:E3:AF:48',sequence:id,temperature_c:5,electrode_mv:-10,...payload}:payload};
   rows.push(...(await normalizePackets(body)).rows);
  }
  await storeNativePackets(env.DB,rows);
@@ -63,7 +63,7 @@ test('replacement accepts both HOBO types and exposes only post-deployment readi
 test('frontend maps replacement to MX2001/pH water station rather than spare relay',()=>{
  const source=readFileSync(new URL('../../watersheds/watershed-sensors-20261130-mx2001-flow-v6.js',import.meta.url),'utf8');
  const sites=vm.runInNewContext('('+source.match(/const SITES=(\{.*\});/)[1]+')');
- assert.equal(sites[node].name,'Mill Creek');assert.equal(sites[node].mxOnly,true);assert.equal(sites[node].flow,true);assert.equal(sites[node].radioOnly,undefined);assert.equal(sites[old].name,'Castle Valley 1');assert(!PRIVATE_STATION_IDS.includes(old));
+ assert.equal(sites[node].name,'Mill Creek');assert.equal(sites[node].mxOnly,true);assert.equal(sites[node].flow,true);assert.equal(sites[node].radioOnly,undefined);assert.equal(sites[old].name,'Castle Valley 1');assert(PRIVATE_STATION_IDS.includes(old));
  assert.equal(sites[647393146].hardware,'Seeed XIAO nRF52840');assert.equal(sites[647393146].firmwareTarget,'Seeed HOBO Safe V9');assert.equal(sites[647393146].mxOnly,true);
  assert.match(source,/phStation=node=>\[1949224949,1252758033,1683604927,647393146\]/);
 });
