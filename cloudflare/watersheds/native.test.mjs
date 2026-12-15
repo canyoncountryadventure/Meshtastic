@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import {stablePacketId} from '../../lib/google-sheets-backup.js';
 import {PRIVATE_STATION_IDS} from '../../lib/private-station-policy.js';
-import {KNOWN_STATIONS} from '../../lib/ingest-packet.js';
+import {KNOWN_STATIONS,PAUSED_INGEST_NODES} from '../../lib/ingest-packet.js';
 import {handleNative,normalizePackets,packetIdentity} from './native.js';
 import {runNativeAcceptance} from './native-acceptance.js';
 
@@ -38,7 +38,13 @@ test('all supported packet types, historical timestamps, routing and private nod
   assert.equal(rows[0].observed_at,'1970-01-01T00:00:11.000Z');assert.deepEqual(JSON.parse(rows[0].metrics),payload);assert.equal(JSON.parse(rows[0].radio).hops_away,0);
  }
  const {rows}=await normalizePackets({...packet(),type:'soil',from:3044869407,payload:{soil_moisture_percent:0}});assert.equal(rows[0].node_num,3044869407);
- for(const node of PRIVATE_STATION_IDS){if(node===1222051909)continue;const result=await normalizePackets({...packet(),from:node});assert.equal(result.rows[0].node_num,node);}
+ for(const node of PRIVATE_STATION_IDS){
+  if(node===1222051909)continue; // Retired relay ID now aliases Mill Creek; dedicated regression below.
+  const input={...packet(),from:node};
+  if(PAUSED_INGEST_NODES.has(node)){const result=await normalizePackets(input);assert.deepEqual(result.paused,[{node_num:node}]);assert.equal(result.rows.length,0);}
+  else if(!KNOWN_STATIONS.has(node))await assert.rejects(()=>normalizePackets(input),/not an approved telemetry station/);
+  else {const result=await normalizePackets(input);assert.equal(result.rows[0].node_num,node);}
+ }
 });
 test('Mill Creek replacement keeps history and packet provenance for both loggers',async()=>{
  const physical=1222051909,logical=1252758033;
