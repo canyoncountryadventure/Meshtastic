@@ -43,7 +43,7 @@ export async function normalizePackets(input){
  }
  const received=new Date().toISOString();
  const rows=await Promise.all(active.map(async body=>({
-  node_num:nodeNumber(body),station_name:KNOWN_STATIONS.get(nodeNumber(body)),
+  node_num:nodeNumber(body)===1222051909?1252758033:nodeNumber(body),station_name:KNOWN_STATIONS.get(nodeNumber(body)),
   packet_id:await packetIdentity(body),observed_at:observedIso(body),received_at:received,
   ...(directBleLegacyId(body)?{legacy_packet_id:directBleLegacyId(body)} : {}),
   telemetry_type:telemetryType(body),temperature_c:temperatureC(body),
