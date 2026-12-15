@@ -1467,7 +1467,7 @@ async function firmwareApi(request,env,actor,url){
 }
 
 function v14ValidSlots(s) {
-  const modes={1949224949:15,1695962694:2,1668198402:11,1252758033:13,1222051909:13,1683604927:29,1439303287:10,2004386937:9,2425602407:9,3044869407:9,1577197109:9,647393146:29,2650172798:9,4241345683:9,3943979587:8,3388602087:8};
+  const modes={1949224949:15,1695962694:2,1668198402:11,1222051909:13,1683604927:29,1439303287:10,2004386937:9,2425602407:9,3044869407:9,1577197109:9,647393146:29,2650172798:9,4241345683:9,3943979587:8,3388602087:8};
   const mask=m=>m===0?1:m===1?2:m===2?3:m===3?1:m===4?4:m===5?5:m===6?7:m===7?8:m===8?16:0;
   if(!Array.isArray(s)||s.length!==4)return false;
   for(let i=0;i<4;i++){
@@ -1637,6 +1637,7 @@ if(path==='/api/mesh/dm'&&method==='POST'){
  if(actor.role!=='admin')return fail('Forbidden',403);
  const v=await body(request),node=Number(v.node_num),minutes=Number(v.interval_minutes);
  if(node===1668198402){const s=await env.DB.prepare("SELECT reported_at,snapshot_json FROM mesh_gateway_dm_state WHERE gateway_id='heltec-moab'").first();if(!s||JSON.parse(s.snapshot_json).poll_protocol!==21||Date.now()-Date.parse(s.reported_at.replace(' ','T')+'Z')>=1800000)return fail('South Cottonwood rescue requires V21',409);}
+ if(node===1252758033&&v.enabled===true)return fail('SPRK is passive battery telemetry only',400);
  if(node===1695962694&&v.enabled===true)return fail('Retired South Cottonwood radio cannot be polled',400);
  if(!Number.isInteger(node)||!DM_WATCH_NODES.has(node)||typeof v.enabled!=='boolean'||![15,30,45,60,360,720,1440].includes(minutes))return fail('Only known Heltec V9 rescue-watch nodes and supported intervals are allowed',400);
  const [old,g,amount]=await Promise.all([
@@ -1681,6 +1682,7 @@ if(path==='/api/mesh/remote'&&method==='POST'){
    await env.DB.batch([env.DB.prepare('INSERT INTO mesh_stations(node_num,node_id,long_name,sensor_model,sensor_type,report_interval_minutes,enabled) VALUES(?,?,?,?,?,?,1)').bind(node,id,name,'DYP-A08',6,minutes),increment()]);
  }else if(v.action==='set_dm'){
    const node=Number(v.node_num),minutes=Number(v.interval_minutes);
+   if(node===1252758033&&v.enabled===true)return fail('SPRK is passive battery telemetry only',400);
    if(!Number.isInteger(node)||node<1||node>4294967295||typeof v.enabled!=='boolean'||![15,30,45,60,360,720,1440].includes(minutes))return fail('Invalid DM station or interval',400);
    const count=await env.DB.prepare('SELECT count(*) AS n FROM mesh_gateway_dm_overrides').first();
    if(count.n>=16&&!await env.DB.prepare('SELECT node_num FROM mesh_gateway_dm_overrides WHERE node_num=?').bind(node).first())return fail('Maximum 16 DM overrides',409);

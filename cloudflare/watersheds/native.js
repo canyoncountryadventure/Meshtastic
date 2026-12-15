@@ -37,17 +37,17 @@ export async function normalizePackets(input){
  // Validate the entire request before any storage is attempted.
  for(const raw of bodies){
   const body=parseJson(raw),node=nodeNumber(body);
-  if(PAUSED_INGEST_NODES.has(node)){paused.push({node_num:node});continue;}
+  if(PAUSED_INGEST_NODES.has(node)&&!(node===1252758033&&body.type==='device')){paused.push({node_num:node});continue;}
   try{validate(body);}catch(error){throw new PacketError(error.message);}
   active.push(body);
  }
  const received=new Date().toISOString();
  const rows=await Promise.all(active.map(async body=>({
-  node_num:nodeNumber(body)===1222051909?1252758033:nodeNumber(body),station_name:KNOWN_STATIONS.get(nodeNumber(body)),
+  node_num:nodeNumber(body)===1222051909?1252758033:nodeNumber(body)===1252758033?4294967400:nodeNumber(body),station_name:nodeNumber(body)===1252758033?'SPRK':KNOWN_STATIONS.get(nodeNumber(body)),
   packet_id:await packetIdentity(body),observed_at:observedIso(body),received_at:received,
   ...(directBleLegacyId(body)?{legacy_packet_id:directBleLegacyId(body)} : {}),
-  telemetry_type:telemetryType(body),temperature_c:temperatureC(body),
-  metrics:JSON.stringify(body.payload),radio:JSON.stringify(radioObject(body)),raw:JSON.stringify(body)
+  telemetry_type:telemetryType(body),temperature_c:nodeNumber(body)===1252758033?null:temperatureC(body),
+  metrics:JSON.stringify(nodeNumber(body)===1252758033?Object.fromEntries(Object.entries(body.payload).filter(([key])=>['battery_level','battery_percent','battery_pct','voltage','battery_voltage'].includes(key))):body.payload),radio:JSON.stringify(radioObject(body)),raw:JSON.stringify(body)
  })));
  return {rows,paused};
 }

@@ -9,7 +9,7 @@ async function batteryHistory(db,hours,days){
  const rows=await all(db,`WITH values_found AS(SELECT o.node_num,o.observed_at,COALESCE(json_extract(o.metrics,'$.battery_level'),json_extract(o.metrics,'$.battery_percent'),json_extract(o.metrics,'$.battery_pct')) AS battery FROM creek_observations o JOIN creek_stations s USING(node_num) WHERE s.enabled=1 AND o.telemetry_type='device' AND o.observed_at>=? AND (o.node_num!=1252758033 OR o.observed_at>='2026-12-07T00:00:00Z')),
    ranked AS(SELECT node_num,observed_at,CAST(battery AS REAL) AS percent,ROW_NUMBER() OVER(PARTITION BY node_num,CAST(unixepoch(observed_at)/? AS INTEGER) ORDER BY observed_at DESC) AS rank FROM values_found WHERE typeof(battery) IN ('integer','real') AND battery BETWEEN 0 AND 100)
    SELECT node_num,observed_at,percent FROM ranked WHERE rank=1 ORDER BY node_num,observed_at`,new Date(Date.now()-hours*3600000).toISOString(),bucket);
- return {...(days?{days}:{hours}),sampled_hours:bucket/3600,generated_at:now(),series:STATIONS.map(([id,name])=>({node_num:id,name,source:'watersheds',points:rows.filter(r=>r.node_num===id).map(r=>({at:r.observed_at,percent:r.percent}))}))};
+ return {...(days?{days}:{hours}),sampled_hours:bucket/3600,generated_at:now(),series:[...STATIONS.filter(([id])=>id!==1222051909),[4294967400,'SPRK']].map(([id,name])=>({node_num:id,name,source:'watersheds',points:rows.filter(r=>r.node_num===id).map(r=>({at:r.observed_at,percent:r.percent}))}))};
 }
 export async function admin(request,env,body={}){
  if(body.action==='login'&&request.method==='POST'){

@@ -76,7 +76,7 @@ export async function appFetch(request,env,ctx={waitUntil(){}}){
    const includePrivate=await owner(request,env);
    if(path==='/api/watershed-readings'||path==='/api/readings'){
     const n=url.searchParams.get('node'),node=n===null?null:Number(n);
-    if(node!==null&&(!Number.isSafeInteger(node)||node<1||(node>4294967295&&![4294967296,4294967297].includes(node))))throw new ApiError('Invalid station');
+    if(node!==null&&(!Number.isSafeInteger(node)||node<1||(node>4294967295&&![4294967296,4294967297,4294967400].includes(node))))throw new ApiError('Invalid station');
     if(node!==null&&privateStation(node)&&!publicAirStation(node)&&!includePrivate)throw new ApiError('Private station login required',403);
     const value=Number(url.searchParams.get('hours')||168),hours=[6,12,24,72,168,336,720,1440,2160,8760,1000000].includes(value)?value:path==='/api/readings'?Math.max(1,Math.min(8760,Math.trunc(value)||24)):168;
     let analyticsRange=null;

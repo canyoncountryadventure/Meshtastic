@@ -39,7 +39,7 @@ test('all supported packet types, historical timestamps, routing and private nod
  }
  const {rows}=await normalizePackets({...packet(),type:'soil',from:3044869407,payload:{soil_moisture_percent:0}});assert.equal(rows[0].node_num,3044869407);
  for(const node of PRIVATE_STATION_IDS){
-  if(node===1222051909)continue; // Retired relay ID now aliases Mill Creek; dedicated regression below.
+  if([1222051909,4294967400].includes(node))continue; // Retired relay ID now aliases Mill Creek; dedicated regression below.
   const input={...packet(),from:node};
   if(PAUSED_INGEST_NODES.has(node)){const result=await normalizePackets(input);assert.deepEqual(result.paused,[{node_num:node}]);assert.equal(result.rows.length,0);}
   else if(!KNOWN_STATIONS.has(node))await assert.rejects(()=>normalizePackets(input),/not an approved telemetry station/);
@@ -56,6 +56,11 @@ test('Mill Creek replacement keeps history and packet provenance for both logger
  for(const row of rows){assert.equal(row.node_num,logical);assert.equal(row.station_name,'Mill Creek');assert.equal(JSON.parse(row.raw).from,physical);}
  assert.equal(rows[1].packet_id,'mx2501:'+physical+':102');
  await assert.rejects(()=>normalizePackets({...mx2501,payload:{...mx2501.payload,logger_mac:'D6:72:72:0F:FD:05'}}),/Invalid MX2501/);
+});
+test('SPRK is private and accepts passive device telemetry only without mixing Mill Creek history',async()=>{
+ const radio=1252758033,logical=4294967400;
+ const {rows,paused}=await normalizePackets([{...packet(201),from:radio,payload:{battery_level:88,voltage:4.03,temperature_c:99}},{...packet(202),from:radio,type:'mx2001',payload:{water_level_ft:3,temperature_c:10}}]);
+ assert.equal(rows.length,1);assert.equal(rows[0].node_num,logical);assert.equal(rows[0].station_name,'SPRK');assert.equal(rows[0].temperature_c,null);assert.deepEqual(JSON.parse(rows[0].metrics),{battery_level:88,voltage:4.03});assert.equal(JSON.parse(rows[0].raw).from,radio);assert.deepEqual(paused,[{node_num:radio}]);assert(PRIVATE_STATION_IDS.includes(logical));
 });
 test('malformed and invalid requests do not write observations',async()=>{
  const {sqlite,env}=database();

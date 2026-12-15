@@ -13,8 +13,8 @@ const batteryStations=[
  {id:647393146,name:'Seed Relay 1',color:'#2d8b8b',external:true},
  {id:2650172798,name:'Thousand Lake Mountain',color:'#9a6a42',external:true},
  {id:4241345683,name:'Mini Me',color:'#8a8a55',external:true},
- {id:1222051909,name:'Cottonwood Relay 2',color:'#7b6eab',external:true},
- {id:1252758033,name:'Spare RAK',color:'#4969b8',external:true},
+ {id:4294967400,name:'SPRK',color:'#7b6eab',external:true},
+ {id:1252758033,name:'Mill Creek',color:'#4969b8',external:true},
  {id:3943979587,name:'Whitepine',color:'#c2613b',external:true}
 ];
 const batteryState={hours:168,rows:[],enabled:new Set(),loading:false};
